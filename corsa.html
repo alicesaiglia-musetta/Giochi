@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Gran Premio di Sardegna</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#0b1524;color:#fff;font-family:Roboto,Arial,sans-serif;overflow:hidden}
+.hide{display:none!important}
+button,input{font:inherit;border:0;border-radius:12px;padding:12px;color:#fff;background:#1d3557}
+button{cursor:pointer}
+.oro{background:#f5c542;color:#111;font-weight:bold}
+#gl{position:fixed;left:0;top:0;width:100%;height:100%}
+#hud{position:fixed;left:0;top:0;width:100%;height:100%;display:flex}
+.col{flex:1;position:relative;border-right:4px solid #000;text-shadow:0 2px 4px #000}
+.col:last-child{border:0}
+.col .alto{position:absolute;top:2vh;left:1vw;right:1vw;display:flex;justify-content:space-between;font-size:3.2vh;font-weight:bold}
+.col .zona{position:absolute;top:8vh;width:100%;text-align:center;font-size:2.8vh;color:#ffe27a}
+.col .basso{position:absolute;bottom:3vh;left:8%;right:8%;font-size:2.4vh}
+.barra{height:2vh;background:#0008;border-radius:2vh;overflow:hidden;margin-top:.6vh}
+.barra i{display:block;height:100%;background:#29d3ff}
+.barra.via i{background:#f5c542}
+#velo{position:fixed;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:#0b1524e8;text-align:center;padding:2vh;overflow:auto}
+#velo.chiaro{background:none;font-size:22vh;font-weight:bold;text-shadow:0 4px 20px #000}
+h1{font-size:6vh;color:#f5c542}
+#qr{background:#fff;padding:10px;border-radius:10px}
+#codice{font-size:7vh;letter-spacing:.3em;color:#f5c542}
+table{border-collapse:collapse;font-size:3.6vh;columns:2}
+td{padding:0 2vw;text-align:left;line-height:1.3}
+tr.vero td{background:#f5c542;color:#111;font-weight:bold}
+#pad{position:fixed;left:0;top:0;width:100%;height:100%;overflow:auto;padding:12px;text-align:center}
+.griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:8px 0}
+.griglia button{padding:8px 2px;font-size:13px;border:3px solid transparent}
+.griglia button.scelto{border-color:#f5c542}
+.pallino{display:block;width:34px;height:34px;border-radius:50%;margin:0 auto 4px;border:8px solid}
+.auto{display:block;width:44px;height:18px;border-radius:9px 14px 4px 4px;margin:0 auto 4px}
+#guida{position:fixed;left:0;top:0;width:100%;height:100%;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:10px;touch-action:none;background:#0b1524}
+#guida button{font-size:28px;font-weight:bold;touch-action:none}
+#mezzo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+#sterzo{width:90%;height:14px;background:#1d3557;border-radius:8px;position:relative}
+#sterzo i{position:absolute;top:-4px;width:22px;height:22px;border-radius:50%;background:#f5c542;left:50%;margin-left:-11px}
+#gira{position:fixed;left:0;top:0;width:100%;height:100%;background:#0b1524;display:none;align-items:center;justify-content:center;font-size:26px;text-align:center;padding:30px}
+@media (orientation:portrait){body.inguida #gira{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="gl" class="hide"></canvas>
+<div id="hud" class="hide"></div>
+<div id="velo" class="hide"></div>
+<div id="pad" class="hide"></div>
+<div id="guida" class="hide">
+  <button id="bFreno" style="background:#b02a2a">FRENA<br>STOP</button>
+  <div id="mezzo">
+    <div id="info">Pronti...</div>
+    <div id="sterzo"><i></i></div>
+    <div id="frecce"><button id="bSx">◀</button> <button id="bDx">▶</button></div>
+    <small>Inclina il telefono per girare</small>
+  </div>
+  <button id="bTurbo" style="background:#0a7ea4">TURBO<div class="barra"><i id="carica" style="width:100%"></i></div></button>
+</div>
+<div id="gira">Gira il telefono in orizzontale ↻</div>
+
+<script>
+'use strict';
+function $(id) { return document.getElementById(id); }
+var PREFISSO = 'corsa-ptorres-';
+var PEER = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+var QR = ['https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'];
+function carica(urls, ok, ko) {
+  if (!urls.length) { ko(); return; }
+  var s = document.createElement('script');
+  s.src = urls[0]; s.onload = ok;
+  s.onerror = function () { carica(urls.slice(1), ok, ko); };
+  document.head.appendChild(s);
+}
+
+/* ---------- PERSONAGGI E AUTO ---------- */
+/* nome, pelle, capelli, maglia, femmina */
+var PERSONAGGI = [
+ ['Gavino','#d9a77f','#2b1b12','#d62828',0],['Maria','#e8bc98','#4a2511','#8338ec',1],['Efisio','#c99470','#888888','#1d6fb8',0],['Grazia','#f0c8a8','#d9a441','#e85d9c',1],
+ ['Bachisio','#b98260','#111111','#2a9d8f',0],['Speranza','#d9a77f','#7a1f0f','#f77f00',1],['Antioco','#eac2a0','#9c5a21','#386641',0],['Luisanna','#c99470','#15100c','#00b4d8',1],
+ ['Costantino','#8d5a3b','#111111','#ffbe0b',0],['Ignazia','#e8bc98','#111111','#c1121f',1],['Salvatore','#f0c8a8','#d9a441','#3a0ca3',0],['Pasqualina','#b98260','#3a2316','#70e000',1],
+ ['Gianuario','#d9a77f','#5b3a22','#ff006e',0],['Bonaria','#f0c8a8','#b5451b','#457b9d',1],['Pietro','#c99470','#2b1b12','#f4f4f4',0],['Giovanna','#d9a77f','#cccccc','#6a994e',1],
+ ['Raimondo','#eac2a0','#111111','#222222',0],['Elena','#8d5a3b','#111111','#ffd6ff',1],['Quirico','#e8bc98','#b5451b','#0077b6',0],['Assunta','#eac2a0','#9c5a21','#9d0208',1]];
+/* nome, colore, forma: 0 sportiva, 1 utilitaria, 2 fuoristrada, 3 formula */
+var AUTO = [
+ ['Maestrale','#e63946',0],['Fenicottero','#ff70a6',1],['Cinghiale','#6b4f3a',2],['Fulmine','#ffd60a',3],['Onda','#0096c7',0],
+ ['Mirto','#5a189a',1],['Nuraghe','#b08968',2],['Scirocco','#fb5607',3],['Asinara','#f1faee',0],['Corallo','#ff5d5d',1],
+ ['Gennargentu','#2d6a4f',2],['Saetta','#d00000',3],['Notte','#14213d',0],['Limone','#c9f31d',1],['Muflone','#7f5539',2],
+ ['Cometa','#c0c0c0',3],['Smeraldo','#06d6a0',0],['Pecorino','#ffe8a3',1],['Vulcano','#343a40',2],['Delfino','#4361ee',3]];
+
+/* ---------- VETTORI ---------- */
+function add(a,b){return [a[0]+b[0],a[1]+b[1],a[2]+b[2]];}
+function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]];}
+function mul(a,k){return [a[0]*k,a[1]*k,a[2]*k];}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function norm(a){var l=Math.hypot(a[0],a[1],a[2])||1;return mul(a,1/l);}
+function rgb(h){var n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];}
+
+/* ---------- PERCORSO ---------- */
+var PASSO=2, LARGO=7, camp=[], giri=[], LUNG=0, pista=0;
+var PISTE=[
+ {nome:'Porto Torres',desc:'Dal Satellite (via Piemonte) alla Torre Aragonese · 3 giri della morte',
+  punti:[[0,60],[0,0],[0,-170],[60,-300],[60,-520],[-40,-660],[-40,-880],[50,-1010],[50,-1280],[-20,-1400],[10,-1560],[90,-1630],[170,-1640],[240,-1640]],
+  loop:[200,540,720],terra:'#b9a77c',case_:['#f4d8b0','#e9a178','#f7ede2','#d8825a','#f2cc8f','#a8c6d8','#e8b4bc','#ffffff','#c9d5a5'],palme:.14,monumento:'basilica',
+  zone:['Via Piemonte - Il Satellite','Le vie di Porto Torres','Zona San Gavino','Verso il porto','Torre Aragonese in vista!']},
+ {nome:'Cagliari',desc:'Dal Bastione di Saint Remy al Poetto · 4 giri della morte',
+  punti:[[0,60],[0,0],[0,-150],[-80,-290],[-80,-500],[30,-620],[90,-760],[90,-960],[-30,-1090],[-60,-1280],[-60,-1440],[20,-1580],[120,-1640],[200,-1640],[270,-1640]],
+  loop:[170,380,580,740],terra:'#cbb68a',case_:['#f6c453','#ee964b','#f4d35e','#e76f51','#fae1c3','#ffffff','#d9a5b3'],palme:.2,monumento:'bastione',
+  zone:['Bastione di Saint Remy','Le vie di Cagliari','Castello','Verso il Poetto','Il Poetto in vista!']},
+ {nome:'Oristano',desc:'Da Oristano a Is Arutas · tante curve e 2 giri della morte',
+  punti:[[0,60],[0,0],[0,-120],[70,-230],[-50,-370],[60,-520],[-60,-680],[50,-840],[-50,-990],[40,-1150],[-40,-1300],[30,-1460],[30,-1570],[110,-1640],[180,-1640],[250,-1640]],
+  loop:[300,640],terra:'#a7b06a',case_:['#ffffff','#f1e3c6','#e3c9a0','#cfd8c0','#f2b880'],palme:.3,monumento:'torre',
+  zone:['Centro di Oristano','Torre di Mariano','Le campagne del Sinis','Verso il mare','Is Arutas in vista!']}
+];
+function catmull(a,b,c,d,t){return a.map(function(_,i){return .5*(2*b[i]+(c[i]-a[i])*t+(2*a[i]-5*b[i]+4*c[i]-d[i])*t*t+(3*b[i]-a[i]-3*c[i]+d[i])*t*t*t);});}
+function costruisciPista(){
+  var PUNTI=PISTE[pista].punti; camp=[]; giri=[]; seme=7;
+  var fitti=[];
+  for(var i=1;i<PUNTI.length-2;i++)for(var k=0;k<200;k++){var p=catmull(PUNTI[i-1],PUNTI[i],PUNTI[i+1],PUNTI[i+2],k/200);fitti.push([p[0],0,p[1]]);}
+  var piano=[fitti[0]],acc=0;
+  for(i=1;i<fitti.length;i++){acc+=Math.hypot(fitti[i][0]-fitti[i-1][0],fitti[i][2]-fitti[i-1][2]);if(acc>=PASSO){piano.push(fitti[i]);acc-=PASSO;}}
+  var dir=piano.map(function(p,j){return norm(sub(piano[Math.min(j+1,piano.length-1)],piano[Math.max(j-1,0)]));});
+  var LOOP=PISTE[pista].loop, R=15, SPOST=8.5, RAMPA=25, pos=[], su=[], dentro=[];
+  for(i=0;i<piano.length;i++){
+    var f=dir[i], lato=norm(cross(f,[0,1,0])), off=0;
+    LOOP.forEach(function(a){ var d=i-a; if(d<=0&&d>-RAMPA){var t=1+d/RAMPA;off=-SPOST*t*t*(3-2*t);} else if(d>0&&d<RAMPA){var u=1-d/RAMPA;off=SPOST*u*u*(3-2*u);} });
+    if(LOOP.indexOf(i)>=0){
+      var inizio=pos.length, n=Math.ceil(2*Math.PI*R/PASSO);
+      for(var j=0;j<=n;j++){var th=j/n*Math.PI*2, m=j/n;
+        pos.push(add(add(add(piano[i],mul(f,R*Math.sin(th))),[0,R*(1-Math.cos(th)),0]),mul(lato,-SPOST+2*SPOST*(m*m*(3-2*m)))));
+        su.push(norm(add([0,Math.cos(th),0],mul(f,-Math.sin(th))))); dentro.push(true);}
+      giri.push([inizio*PASSO,pos.length*PASSO]);
+    } else { pos.push(add(piano[i],mul(lato,off))); su.push([0,1,0]); dentro.push(false); }
+  }
+  camp=pos.map(function(p,j){
+    var f=norm(sub(pos[Math.min(j+1,pos.length-1)],pos[Math.max(j-1,0)])), u=su[j];
+    u=norm(sub(u,mul(f,dot(u,f))));
+    return {p:p,f:f,u:u,r:norm(cross(f,u)),loop:dentro[j]};
+  });
+  LUNG=(camp.length-30)*PASSO;
+}
+function punto(s){
+  var x=Math.max(0,Math.min(camp.length-1.001,s/PASSO)), i=Math.floor(x), t=x-i, a=camp[i], b=camp[i+1];
+  function m(k){return add(a[k],mul(sub(b[k],a[k]),t));}
+  return {p:m('p'),f:norm(m('f')),u:norm(m('u')),r:norm(m('r')),loop:a.loop};
+}
+
+/* ---------- MODELLI 3D ---------- */
+function quad(v,a,b,c,d,col){
+  var n=norm(cross(sub(b,a),sub(c,a)));
+  [a,b,c,a,c,d].forEach(function(p){v.push(p[0],p[1],p[2],n[0],n[1],n[2],col[0],col[1],col[2]);});
+}
+/* parallelepipedo: centro, dimensioni, colore, rotazione verticale */
+function box(v,c,d,col,rot){
+  var co=Math.cos(rot||0), si=Math.sin(rot||0), q=[];
+  for(var i=0;i<8;i++){var x=(i&1?.5:-.5)*d[0], y=(i&2?.5:-.5)*d[1], z=(i&4?.5:-.5)*d[2];q.push([c[0]+x*co+z*si,c[1]+y,c[2]-x*si+z*co]);}
+  [[0,2,3,1],[5,7,6,4],[4,6,2,0],[1,3,7,5],[2,6,7,3],[4,0,1,5]].forEach(function(f){quad(v,q[f[0]],q[f[1]],q[f[2]],q[f[3]],col);});
+}
+function prisma(v,c,r,h,lati,col,rs){
+  if(rs===undefined)rs=r;
+  for(var i=0;i<lati;i++){var a=i/lati*Math.PI*2,b=(i+1)/lati*Math.PI*2;
+    var p=[c[0]+Math.cos(a)*r,c[1],c[2]+Math.sin(a)*r], q=[c[0]+Math.cos(b)*r,c[1],c[2]+Math.sin(b)*r];
+    var s=[c[0]+Math.cos(b)*rs,c[1]+h,c[2]+Math.sin(b)*rs], t=[c[0]+Math.cos(a)*rs,c[1]+h,c[2]+Math.sin(a)*rs];
+    quad(v,q,p,t,s,col); quad(v,t,[c[0],c[1]+h,c[2]],[c[0],c[1]+h,c[2]],s,col);
+  }
+}
+var seme=7; function caso(){seme=(seme*16807)%2147483647;return seme/2147483647;}
+function libero(x,z,d){for(var i=0;i<camp.length;i+=3){var p=camp[i].p;if(Math.abs(p[0]-x)<d&&Math.abs(p[2]-z)<d)return false;}return true;}
+function costruisciMondo(){
+  var v=[], i, T=PISTE[pista];
+  var fine=T.punti[T.punti.length-1][0];
+  quad(v,[-500,-.4,250],[600,-.4,250],[600,-.4,-1690],[-500,-.4,-1690],rgb(T.terra));
+  quad(v,[-900,-.7,-1690],[1000,-.7,-1690],[1000,-.7,-2600],[-900,-.7,-2600],rgb('#1677b3'));
+  for(i=0;i<90;i++)box(v,[-300+caso()*900,-.6,-1700-caso()*300],[6+caso()*10,.15,.8],rgb('#9fd8f5'));
+  for(i=0;i<camp.length-1;i++){
+    var a=camp[i], b=camp[i+1];
+    var P=function(c,x,h){return add(add(c.p,mul(c.r,x)),mul(c.u,h));};
+    var striscia=function(x1,x2,h,col){quad(v,P(a,x1,h),P(a,x2,h),P(b,x2,h),P(b,x1,h),col);};
+    striscia(-LARGO,LARGO,0,rgb(a.loop?(i%4<2?'#4b4f63':'#575c73'):(i%8<4?'#4a4d52':'#505358')));
+    var cordolo=rgb(i%4<2?'#d62828':'#ffffff');
+    striscia(-LARGO-1,-LARGO,.05,cordolo); striscia(LARGO,LARGO+1,.05,cordolo);
+    if(i%6<3){striscia(-2.5,-2.2,.04,[1,1,1]);striscia(2.2,2.5,.04,[1,1,1]);}
+    if(a.loop){
+      [-1,1].forEach(function(l){quad(v,P(a,l*8,0),P(b,l*8,0),P(b,l*8,1.3),P(a,l*8,1.3),rgb(i%2?'#f5c542':'#e85d04'));});
+      if(i%9===0&&a.p[1]>3&&a.p[1]<17)box(v,[a.p[0]+a.r[0]*8.6,a.p[1]/2,a.p[2]+a.r[2]*8.6],[.7,a.p[1],.7],rgb('#8d99ae'));
+    }
+  }
+  /* case */
+  var colori=T.case_;
+  for(i=5;i<camp.length-20;i+=7){
+    [-1,1].forEach(function(l){
+      var c=camp[i]; if(c.loop)return;
+      var alto=i>camp.length*.55;
+      [17+caso()*4,34+caso()*8,55+caso()*14].forEach(function(dist,fila){
+        var x=c.p[0]+c.r[0]*l*dist, z=c.p[2]+c.r[2]*l*dist;
+        if(z<-1668||!libero(x,z,13))return;
+        if(caso()<T.palme){prisma(v,[x,-.4,z],.35,5,6,rgb('#8a5a2b'));prisma(v,[x,4,z],2.6,1.6,7,rgb('#2d8a4a'),.3);return;}
+        var w=7+caso()*4, h=4+caso()*(alto?7:4)+(i<120?4:0), rot=Math.atan2(c.f[0],c.f[2]);
+        box(v,[x,h/2-.4,z],[w,h,w],rgb(colori[Math.floor(caso()*colori.length)]),rot);
+        box(v,[x,h-.1,z],[w+.6,.7,w+.6],rgb(caso()<.6?'#b5523b':'#8c8c8c'),rot);
+        if(fila===0){
+          var fx=x-c.r[0]*l*(w/2+.06), fz=z-c.r[2]*l*(w/2+.06);
+          for(var y=1.6;y<h-1.2;y+=2.6)[-1,1].forEach(function(k){box(v,[fx+c.f[0]*k*w*.23,y,fz+c.f[2]*k*w*.23],[.2,1.3,1.3],rgb('#2b4a6f'),rot);});
+        }
+      });
+    });
+  }
+  /* archi di partenza e arrivo */
+  [[24,'#1d6fb8'],[LUNG,'#111111']].forEach(function(q){
+    var c=punto(q[0]), rot=Math.atan2(c.f[0],c.f[2]);
+    [-1,1].forEach(function(l){var b=add(c.p,mul(c.r,l*9));box(v,[b[0],5,b[2]],[1,10,1],rgb(q[1]),rot);});
+    for(var k=-9;k<9;k++)for(var h=0;h<2;h++){var b=add(c.p,mul(c.r,k+.5));box(v,[b[0],9+h,b[2]],[1,1,.6],(k+h)%2?[1,1,1]:rgb(q[1]),rot);}
+  });
+  /* monumento a metà percorso */
+  var g=punto(LUNG*.62), gx=g.p[0]-42, gz=g.p[2];
+  for(i=0;i<40&&!libero(gx,gz,24);i++)gx-=4;
+  if(T.monumento==='basilica'){
+  box(v,[gx,7,gz],[18,14,40],rgb('#d8c49a')); box(v,[gx,15,gz],[10,3,38],rgb('#8d8d92'));
+  prisma(v,[gx,0,gz-20],7,11,8,rgb('#cbb488')); prisma(v,[gx,0,gz+20],7,11,8,rgb('#cbb488'));
+  }else if(T.monumento==='bastione'){
+    box(v,[gx,6,gz],[14,12,44],rgb('#eee6d3')); box(v,[gx,19,gz-7],[10,14,4],rgb('#eee6d3')); box(v,[gx,19,gz+7],[10,14,4],rgb('#eee6d3'));
+    box(v,[gx,27,gz],[11,3,20],rgb('#d9cfb8')); box(v,[gx+7.2,4,gz],[.3,8,8],rgb('#5a4a38'));
+  }else{
+    box(v,[gx,12,gz],[13,24,13],rgb('#b79d74')); box(v,[gx+6.6,4,gz],[.3,8,6],rgb('#3c2f1a'));
+    for(var m=-1;m<=1;m++)for(var k=-1;k<=1;k++)if(m||k)box(v,[gx+m*5,25.2,gz+k*5],[2.6,2.4,2.6],rgb('#a08660'));
+  }
+  /* Torre Aragonese e porto */
+  var tx=fine-8, tz=-1668;
+  prisma(v,[tx,-.4,tz],11,4,8,rgb('#a8895c'),10); prisma(v,[tx,3.6,tz],9,20,8,rgb('#c9a66b'));
+  prisma(v,[tx,23.6,tz],10,2,8,rgb('#b08d55'));
+  for(i=0;i<8;i++){var an=(i+.5)/8*Math.PI*2;box(v,[tx+Math.cos(an)*9,26.4,tz+Math.sin(an)*9],[2,2,2],rgb('#b08d55'),-an);}
+  box(v,[tx,29,tz],[.3,8,.3],rgb('#333333')); box(v,[tx+2,32,tz],[4,2,.2],rgb('#c1121f'));
+  [[40,-1760,'#ffffff'],[150,-1800,'#f1f1f1'],[310,-1740,'#ffffff']].forEach(function(n){
+    box(v,[n[0],2,n[1]],[46,6,14],rgb('#14365c')); box(v,[n[0],8,n[1]],[32,6,11],rgb(n[2])); box(v,[n[0]+6,13,n[1]],[5,5,5],rgb('#d62828'));
+  });
+  for(i=0;i<14;i++)box(v,[-10+i*24,.2,-1705-(i%3)*12],[7,1.4,2.6],rgb(i%2?'#ffffff':'#e63946'),caso()*3);
+  return v;
+}
+function costruisciAuto(c,p){
+  var v=[], col=rgb(AUTO[c][1]), forma=AUTO[c][2], P=PERSONAGGI[p], nero=[.08,.08,.09];
+  var h=forma===2?1.1:forma===3?.55:.8, w=forma===3?1.3:2;
+  box(v,[0,.55+h/2,0],[w,h,3.8],col);
+  if(forma===3){box(v,[0,.7,2.2],[2.4,.2,.6],col);box(v,[0,1.6,-1.9],[2.4,.25,.7],col);}
+  if(forma===0)box(v,[0,1.7,-1.8],[2,.15,.5],nero);
+  if(forma===1)box(v,[0,1.55,-1.4],[1.9,.5,.9],col);
+  if(forma===2){box(v,[-.9,2,-.5],[.15,.9,.15],nero);box(v,[.9,2,-.5],[.15,.9,.15],nero);box(v,[0,2.45,-.5],[2,.15,.15],nero);}
+  [[-1,1.25],[1,1.25],[-1,-1.25],[1,-1.25]].forEach(function(r){box(v,[r[0]*(w/2+.18),.5,r[1]],[.45,forma===2?1.15:.95,1],nero);});
+  box(v,[-w/2+.35,.9,-1.93],[.4,.25,.1],[1,.15,.1]); box(v,[w/2-.35,.9,-1.93],[.4,.25,.1],[1,.15,.1]);
+  var y=.55+h;
+  box(v,[0,y+.35,-.35],[.9,.75,.55],rgb(P[3])); box(v,[0,y+1.05,-.35],[.7,.7,.65],rgb(P[1]));
+  box(v,[0,y+1.45,-.4],[.8,.3,.75],rgb(P[2])); box(v,[0,y+(P[4]?.95:1.15),-.72],[.8,P[4]?1.1:.6,.15],rgb(P[2]));
+  box(v,[-.17,y+1.12,0],[.12,.12,.04],nero); box(v,[.17,y+1.12,0],[.12,.12,.04],nero);
+  return v;
+}
+
+/* ---------- WEBGL ---------- */
+var gl, prog, loc={}, mondo, pronta=false, pistaFatta=-1;
+function caricaPista(){
+  if(pistaFatta===pista)return;
+  if(mondo)gl.deleteBuffer(mondo.b);
+  costruisciPista(); mondo=maglia(costruisciMondo()); pistaFatta=pista;
+}
+function initGL(){
+  if(pronta)return true;
+  gl=$('gl').getContext('webgl',{antialias:true});
+  if(!gl)return false;
+  function sh(t,src){var s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s;}
+  prog=gl.createProgram();
+  gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec3 p,n,c;uniform mat4 M,V;varying vec3 col;varying float d;void main(){vec4 w=M*vec4(p,1.);vec3 nn=normalize(mat3(M)*n);col=c*(.62+.45*abs(dot(nn,normalize(vec3(.4,.85,.3)))));gl_Position=V*w;d=gl_Position.w;}'));
+  gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 col;varying float d;void main(){gl_FragColor=vec4(mix(col,vec3(.62,.81,.95),clamp((d-180.)/300.,0.,1.)),1.);}'));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  ['p','n','c'].forEach(function(a){loc[a]=gl.getAttribLocation(prog,a);gl.enableVertexAttribArray(loc[a]);});
+  loc.M=gl.getUniformLocation(prog,'M'); loc.V=gl.getUniformLocation(prog,'V');
+  gl.enable(gl.DEPTH_TEST);
+  return pronta=true;
+}
+function maglia(v){var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);return {b:b,n:v.length/9};}
+function disegnaMaglia(m,M){
+  gl.bindBuffer(gl.ARRAY_BUFFER,m.b);
+  gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,36,0);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,36,12);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,36,24);
+  gl.uniformMatrix4fv(loc.M,false,M);gl.drawArrays(gl.TRIANGLES,0,m.n);
+}
+var UNO=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+function vista(occhio,meta,su,fovy,asp){
+  var z=norm(sub(occhio,meta)), x=norm(cross(su,z)), y=cross(z,x), t=1/Math.tan(fovy/2), n=.5, f=900;
+  var V=[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,occhio),-dot(y,occhio),-dot(z,occhio),1];
+  var P=[t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0], o=[];
+  for(var c=0;c<4;c++)for(var r=0;r<4;r++){var s=0;for(var k=0;k<4;k++)s+=P[k*4+r]*V[c*4+k];o.push(s);}
+  return o;
+}
+
+/* ---------- GARA ---------- */
+var umani=[], piloti=[], fase='sala', via=0, tempo=0, ultimo=0, tasti={}, prova=false, autopilota=false;
+function preparaGara(){
+  piloti.forEach(function(a){gl.deleteBuffer(a.mesh.b);});
+  var usati={}, usate={};
+  piloti=umani.map(function(u){usati[u.p]=usate[u.c]=1;return {nome:u.nome,p:u.p,c:u.c,umano:u};});
+  var p=0,c=0;
+  while(piloti.length<15){
+    while(usati[p])p++; while(usate[c])c++;
+    piloti.push({nome:PERSONAGGI[p][0],p:p,c:c,base:27+Math.random()*4.5});
+    usati[p]=usate[c]=1;
+  }
+  /* griglia mescolata */
+  piloti.map(function(a){return [Math.random(),a];}).sort().forEach(function(q,i){
+    var a=q[1]; a.s=4+Math.floor(i/3)*6; a.x=(i%3-1)*4; a.v=0; a.turbo=1; a.meta=a.x; a.t=0; a.arrivo=0;
+    a.mesh=maglia(costruisciAuto(a.c,a.p));
+  });
+  umani.forEach(function(u){u.sterzo=0;u.turbo=false;u.freno=false;});
+}
+function passo(dt){
+  if(fase!=='gara')return;
+  tempo+=dt;
+  piloti.forEach(function(a){
+    if(a.arrivo){a.v=Math.max(0,a.v-25*dt);a.s=Math.min(a.s+a.v*dt,LUNG+40);return;}
+    var qui=punto(a.s), u=a.umano, voluta, lat, turbo;
+    if(u&&!autopilota){
+      turbo=u.turbo&&a.turbo>0&&!a.vuoto; voluta=turbo?48:31; lat=u.sterzo*11;
+      if(u.freno&&!qui.loop)voluta=0;
+    }else{
+      a.t-=dt; if(a.t<0){a.t=1+Math.random()*3;a.meta=(Math.random()-.5)*11;a.sprint=Math.random()<.18;}
+      turbo=a.sprint&&a.turbo>0; voluta=(a.base||31)+(turbo?9:0); lat=Math.max(-5,Math.min(5,(a.meta-a.x)*2));
+    }
+    /* turbo: circa 3 secondi, poi 8 per ricaricarsi */
+    a.turbo=Math.max(0,Math.min(1,a.turbo+(turbo?-dt/3:dt/8)));
+    if(a.turbo===0)a.vuoto=true; if(a.turbo>.25)a.vuoto=false;
+    a.attivo=turbo;
+    a.v+=Math.max(-40*dt,Math.min((turbo?35:14)*dt,voluta-a.v));
+    if(qui.loop&&a.v<22)a.v=22;
+    /* forza in curva */
+    var d=punto(a.s+8), spinta=qui.loop?0:dot(sub(d.f,qui.f),qui.r)*a.v*.7;
+    a.x+=(lat*Math.min(1,a.v/12)-(u?spinta:0))*dt;
+    if(Math.abs(a.x)>5.8){a.x=Math.sign(a.x)*5.8; if(a.v>22)a.v-=18*dt;}
+    a.s+=a.v*dt;
+    if(a.s>=LUNG)a.arrivo=tempo;
+  });
+  /* urti */
+  for(var i=0;i<15;i++)for(var j=i+1;j<15;j++){
+    var a=piloti[i],b=piloti[j],ds=a.s-b.s,dx=a.x-b.x;
+    if(a.arrivo||b.arrivo||Math.abs(ds)>3.8||Math.abs(dx)>2.3)continue;
+    var sp=(dx>=0?1:-1)*(2.3-Math.abs(dx))*.5; a.x+=sp; b.x-=sp;
+    var dietro=ds<0?a:b; if(tempo>2)dietro.v*=1-.8*dt;
+  }
+  var veri=piloti.filter(function(a){return a.umano;});
+  if(veri.every(function(a){return a.arrivo;})||tempo>240)fineGara();
+}
+function classifica(){return piloti.slice().sort(function(a,b){return a.arrivo&&b.arrivo?a.arrivo-b.arrivo:a.arrivo?-1:b.arrivo?1:b.s-a.s;});}
+function zona(s){var q=s/LUNG;return PISTE[pista].zone[q<.12?0:q<.45?1:q<.68?2:q<.87?3:4];}
+
+function disegna(){
+  var cv=$('gl'), W=Math.min(innerWidth,1600), H=Math.round(W*innerHeight/innerWidth);
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  var veri=piloti.filter(function(a){return a.umano;}), n=veri.length||1;
+  veri.sort(function(a,b){return umani.indexOf(a.umano)-umani.indexOf(b.umano);});
+  gl.enable(gl.SCISSOR_TEST);
+  var modelli=piloti.map(function(a){var q=punto(a.s), o=add(q.p,mul(q.r,a.x));return [q.r[0],q.r[1],q.r[2],0,q.u[0],q.u[1],q.u[2],0,q.f[0],q.f[1],q.f[2],0,o[0],o[1],o[2],1];});
+  var cl=classifica();
+  veri.forEach(function(a,i){
+    var x=Math.floor(i*W/n), w=Math.floor((i+1)*W/n)-x, asp=w/H;
+    gl.viewport(x,0,w,H);gl.scissor(x,0,w,H);gl.clearColor(.62,.81,.95,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    var dietro=punto(a.s-10), avanti=punto(a.s+9), qui=punto(a.s), lx=a.x*.8;
+    var occhio=add(add(a.s<10?add(qui.p,mul(qui.f,-10)):dietro.p,mul(dietro.u,4.8)),mul(dietro.r,lx));
+    var meta=add(add(avanti.p,mul(avanti.u,1.6)),mul(avanti.r,lx));
+    gl.uniformMatrix4fv(loc.V,false,vista(occhio,meta,qui.u,asp<.8?1.3:asp<1.2?1.15:.95,asp));
+    disegnaMaglia(mondo,UNO);
+    piloti.forEach(function(b,k){disegnaMaglia(b.mesh,modelli[k]);});
+    var h=$('hud').children[i];
+    if(h){
+      h.querySelector('.pos').textContent=(cl.indexOf(a)+1)+'°/15';
+      h.querySelector('.km').textContent=Math.round(a.v*3.6)+' km/h';
+      h.querySelector('.zona').textContent=a.arrivo?'ARRIVATO!':zona(a.s);
+      h.querySelector('.tb i').style.width=a.turbo*100+'%';
+      h.querySelector('.pr i').style.width=Math.min(100,a.s/LUNG*100)+'%';
+    }
+  });
+}
+function ciclo(t){
+  if(fase!=='conto'&&fase!=='gara')return;
+  var dt=Math.min(.1,(t-ultimo)/1000||0); ultimo=t;
+  if(prova&&umani[0]){var u=umani[0];u.sterzo=(tasti.ArrowRight?1:0)-(tasti.ArrowLeft?1:0);u.turbo=!!tasti[' '];u.freno=!!tasti.ArrowDown;}
+  passo(dt);
+  if(fase==='conto'||fase==='gara'){disegna();informa(t);requestAnimationFrame(ciclo);}
+}
+var ultimaInfo=0;
+function informa(t){
+  if(t-ultimaInfo<200)return; ultimaInfo=t;
+  var cl=classifica();
+  piloti.forEach(function(a){if(a.umano&&a.umano.conn&&a.umano.conn.open)a.umano.conn.send({t:'gara',pos:cl.indexOf(a)+1,turbo:a.turbo,arrivato:!!a.arrivo});});
+}
+function parti(){
+  if(fase!=='sala'||!umani.length||!umani.every(function(u){return u.pronto;}))return;
+  if(!initGL()){$('velo').innerHTML='<h1>Questo browser non supporta il 3D (WebGL)</h1>';return;}
+  caricaPista(); preparaGara(); fase='conto'; tempo=0;
+  $('gl').className=''; $('hud').className='';
+  $('hud').innerHTML=umani.map(function(u){return '<div class="col"><div class="alto"><span class="pos"></span><span class="nome"></span><span class="km"></span></div><div class="zona"></div><div class="basso">TURBO<div class="barra tb"><i></i></div><div class="barra via pr"><i></i></div></div></div>';}).join('');
+  umani.forEach(function(u,i){$('hud').children[i].querySelector('.nome').textContent=u.nome;});
+  tutti({t:'via'});
+  var n=3, velo=$('velo'); velo.className='chiaro'; velo.textContent=n;
+  ultimo=performance.now(); requestAnimationFrame(ciclo);
+  var timer=setInterval(function(){
+    n--; velo.textContent=n>0?n:'VIA!';
+    if(n===0)fase='gara';
+    if(n<0){clearInterval(timer);velo.className='hide';}
+  },1000);
+}
+function fineGara(){
+  fase='fine';
+  var velo=$('velo'); velo.className=''; velo.innerHTML='<h1>CLASSIFICA FINALE</h1>';
+  var tab=document.createElement('table');
+  classifica().forEach(function(a,i){
+    var r=tab.insertRow(); if(a.umano)r.className='vero';
+    r.insertCell().textContent=(i+1)+'°';
+    r.insertCell().textContent=a.nome+(a.umano?' ★':'');
+    r.insertCell().textContent=AUTO[a.c][0];
+  });
+  velo.appendChild(tab);
+  var b=document.createElement('button'); b.className='oro'; b.textContent='NUOVA GARA'; b.onclick=nuovaSala; velo.appendChild(b);
+  tutti({t:'fine'});
+}
+
+/* ---------- SALA SULLA TV ---------- */
+var codice='', connessi=[];
+function tutti(m){connessi.forEach(function(c){if(c.open)c.send(m);});}
+function nuovaSala(){
+  fase='sala'; umani.forEach(function(u){u.pronto=false;});
+  $('gl').className='hide'; $('hud').className='hide';
+  salaTV(); tutti({t:'sala'});
+}
+function salaTV(){
+  if(fase!=='sala')return;
+  var v=$('velo'); v.className='';
+  v.innerHTML='<h1>GRAN PREMIO DI SARDEGNA</h1><div id="corse"></div><div>'+PISTE[pista].desc+' · 15 piloti</div><div id="qr"></div><div>Codice stanza<div id="codice"></div></div><div id="elenco"></div>';
+  PISTE.forEach(function(t,i){var b=document.createElement('button');b.textContent=t.nome;if(i===pista)b.className='oro';b.style.margin='0 6px';b.onclick=function(){scegliPista(i);};$('corse').appendChild(b);});
+  var m=document.createElement('a');m.href='index.html';m.textContent='← Menù';m.style.color='#fff';v.appendChild(m);
+  $('codice').textContent=codice||'....';
+  var el=$('elenco');
+  if(!umani.length)el.textContent='Inquadra il QR con il telefono (da 1 a 3 giocatori)';
+  umani.forEach(function(u){var d=document.createElement('div');d.textContent=u.nome+(u.pronto?' ✔ pronto':' sta scegliendo...');el.appendChild(d);});
+  if(codice&&window.QRCode)new QRCode($('qr'),{text:location.href.split('?')[0].split('#')[0]+'?stanza='+codice,width:200,height:200});
+  else $('qr').className='hide';
+}
+function scegliPista(i){if(fase!=='sala'||!PISTE[i])return;pista=i;salaTV();tutti({t:'pista',i:i});}
+function messaggio(c,m){
+  var u=umani.filter(function(x){return x.conn===c;})[0];
+  if(!u||!m)return;
+  if(m.t==='pronto'&&fase==='sala'){u.nome=String(m.nome||'').slice(0,12)||PERSONAGGI[m.p][0];u.p=m.p|0;u.c=m.c|0;u.pronto=!!PERSONAGGI[u.p]&&!!AUTO[u.c];salaTV();}
+  if(m.t==='pista')scegliPista(m.i);
+  if(m.t==='parti')parti();
+  if(m.t==='in'){u.sterzo=Math.max(-1,Math.min(1,+m.s||0));u.turbo=!!m.b;u.freno=!!m.f;}
+}
+function avviaTV(){
+  salaTV();
+  carica(PEER,function(){
+    var L='ABCDEFGHJKLMNPQRSTUVWXYZ', nuovo='';
+    for(var i=0;i<4;i++)nuovo+=L[Math.floor(Math.random()*L.length)];
+    var peer=new Peer(PREFISSO+nuovo);
+    peer.on('open',function(){codice=nuovo;carica(QR,salaTV,salaTV);});
+    peer.on('error',function(){$('velo').innerHTML='<h1>Errore di collegamento: ricarica la pagina</h1>';});
+    peer.on('connection',function(c){
+      c.on('open',function(){
+        if(umani.length>=3||fase!=='sala'){c.send({t:'pieno'});return;}
+        connessi.push(c); umani.push({conn:c,nome:'Giocatore '+(umani.length+1),p:0,c:0,sterzo:0});
+        c.send({t:'sala'}); c.send({t:'pista',i:pista}); salaTV();
+      });
+      c.on('data',function(m){messaggio(c,m);});
+      c.on('close',function(){
+        connessi=connessi.filter(function(x){return x!==c;});
+        if(fase==='sala'){umani=umani.filter(function(u){return u.conn!==c;});salaTV();}
+        else umani.forEach(function(u){if(u.conn===c){u.sterzo=0;u.turbo=false;u.freno=false;}});
+      });
+    });
+  },function(){$('velo').innerHTML='<h1>Controlla internet e ricarica la pagina</h1>';});
+}
+
+/* ---------- TELEFONO ---------- */
+var invia=function(){}, mio={nome:'',p:0,c:0}, comandi={s:0,tocco:0,b:false,f:false}, sensore=false, timerInvio=null;
+function sceltaTelefono(){
+  document.body.className='';
+  $('guida').className='hide';
+  var pad=$('pad'); pad.className=''; pad.innerHTML='<h2>Il tuo nome</h2><input id="nome" maxlength="12" placeholder="Scrivi il nome"><h2>Scegli il personaggio</h2><div class="griglia" id="gp"></div><h2>Scegli la macchina</h2><div class="griglia" id="gc"></div><button class="oro" id="ok" style="width:100%">SONO PRONTO</button>';
+  $('nome').value=mio.nome; $('nome').oninput=function(){mio.nome=this.value;};
+  function griglia(id,lista,chiave,icona){
+    lista.forEach(function(x,i){
+      var b=document.createElement('button'); b.innerHTML=icona(x)+x[0]; if(mio[chiave]===i)b.className='scelto';
+      b.onclick=function(){mio[chiave]=i;Array.prototype.forEach.call($(id).children,function(e){e.className='';});b.className='scelto';};
+      $(id).appendChild(b);
+    });
+  }
+  griglia('gp',PERSONAGGI,'p',function(x){return '<span class="pallino" style="background:'+x[1]+';border-color:'+x[2]+'"></span>';});
+  griglia('gc',AUTO,'c',function(x){return '<span class="auto" style="background:'+x[1]+'"></span>';});
+  $('ok').onclick=function(){
+    chiediSensore();
+    invia({t:'pronto',nome:mio.nome,p:mio.p,c:mio.c});
+    pad.innerHTML='<h2>Pronto!</h2><p>Quando tutti hanno scelto, premi PARTI.</p><br>';
+    var b=document.createElement('button');b.className='oro';b.textContent='PARTI';b.onclick=function(){invia({t:'parti'});};
+    var h=document.createElement('h2');h.textContent='Quale corsa?';pad.insertBefore(h,pad.lastChild);
+    PISTE.forEach(function(t,i){var k=document.createElement('button');k.textContent=t.nome;k.className='corsa'+(i===pista?' oro':'');k.style.margin='6px';k.onclick=function(){invia({t:'pista',i:i});};pad.appendChild(k);});
+    pad.appendChild(document.createElement('br'));pad.appendChild(b);
+  };
+}
+function chiediSensore(){
+  var D=window.DeviceOrientationEvent;
+  function ascolta(){window.addEventListener('deviceorientation',inclina);}
+  if(D&&D.requestPermission)D.requestPermission().then(function(r){if(r==='granted')ascolta();}).catch(function(){});
+  else ascolta();
+}
+/* sterzo = quanto si ruota il telefono come un volante (positivo = destra) */
+function sterzoDa(beta,gamma,angolo){
+  var b=beta*Math.PI/180, g=gamma*Math.PI/180;
+  var ux=-Math.cos(b)*Math.sin(g), uy=Math.sin(b), uz=Math.cos(b)*Math.cos(g);
+  var destra=angolo===90?-uy:angolo===270?uy:ux, resto=angolo===90||angolo===270?ux:uy;
+  var gradi=Math.atan2(-destra,Math.hypot(resto,uz))*180/Math.PI;
+  return Math.abs(gradi)<3?0:Math.max(-1,Math.min(1,gradi/25));
+}
+function inclina(e){
+  if(e.beta===null)return;
+  if(!sensore){sensore=true;$('frecce').className='hide';}
+  var a=screen.orientation?screen.orientation.angle:window.orientation;
+  comandi.s=sterzoDa(e.beta,e.gamma,(a+360)%360);
+}
+function guida(){
+  document.body.className='inguida';
+  $('pad').className='hide'; $('guida').className='';
+  var el=document.documentElement;
+  if(el.requestFullscreen)el.requestFullscreen().then(function(){if(screen.orientation&&screen.orientation.lock)return screen.orientation.lock('landscape');}).catch(function(){});
+  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});
+  clearInterval(timerInvio);
+  timerInvio=setInterval(function(){
+    var s=comandi.tocco||comandi.s;
+    $('sterzo').firstChild.style.left=50+s*45+'%';
+    invia({t:'in',s:s,b:comandi.b,f:comandi.f});
+  },50);
+}
+function premi(id,si,no){
+  var b=$(id);
+  b.addEventListener('pointerdown',function(e){e.preventDefault();if(b.setPointerCapture)b.setPointerCapture(e.pointerId);si();});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){b.addEventListener(n,no);});
+  b.addEventListener('contextmenu',function(e){e.preventDefault();});
+}
+premi('bTurbo',function(){comandi.b=true;},function(){comandi.b=false;});
+premi('bFreno',function(){comandi.f=true;},function(){comandi.f=false;});
+premi('bSx',function(){comandi.tocco=-1;},function(){comandi.tocco=0;});
+premi('bDx',function(){comandi.tocco=1;},function(){comandi.tocco=0;});
+function dalTV(m){
+  if(m.t==='pista'){pista=m.i;Array.prototype.forEach.call(document.querySelectorAll('.corsa'),function(k,i){k.className='corsa'+(i===m.i?' oro':'');});}
+  if(m.t==='sala'){clearInterval(timerInvio);sceltaTelefono();}
+  if(m.t==='via')guida();
+  if(m.t==='gara'){$('info').textContent=m.arrivato?'Arrivato '+m.pos+'°!':'Posizione '+m.pos+'°';$('carica').style.width=m.turbo*100+'%';}
+  if(m.t==='fine'){clearInterval(timerInvio);document.body.className='';$('guida').className='hide';var p=$('pad');p.className='';p.innerHTML='<h2>Gara finita!</h2><p>Guarda la classifica sulla TV.</p>';}
+}
+function avviaTelefono(cod){
+  var p=$('pad'); p.className=''; p.textContent='Collegamento alla TV...';
+  function errore(t){clearInterval(timerInvio);document.body.className='';$('guida').className='hide';p.className='';p.innerHTML='<h2></h2><br><button class="oro" onclick="location.reload()">Riprova</button>';p.firstChild.textContent=t;}
+  carica(PEER,function(){
+    var peer=new Peer();
+    peer.on('open',function(){
+      var c=peer.connect(PREFISSO+cod.toUpperCase(),{reliable:true});
+      invia=function(m){if(c.open)c.send(m);};
+      c.on('data',function(m){if(m.t==='pieno')errore('Gara al completo o già partita.');else dalTV(m);});
+      c.on('close',function(){errore('Collegamento con la TV perso.');});
+    });
+    peer.on('error',function(){errore('Non trovo la TV. Controlla il codice.');});
+  },function(){errore('Controlla la connessione internet.');});
+}
+
+/* ---------- AVVIO ---------- */
+window.addEventListener('keydown',function(e){tasti[e.key]=true;});
+window.addEventListener('keyup',function(e){tasti[e.key]=false;});
+var q=new URLSearchParams(location.search);
+if(q.get('stanza'))avviaTelefono(q.get('stanza'));
+else if(q.has('telefono'))sceltaTelefono();
+else if(q.has('prova')){
+  /* ?prova=1|2|3 : senza telefono; frecce = sterzo, spazio = turbo, freccia giù = freno */
+  prova=true; pista=Math.max(0,Math.min(2,+q.get('pista')||0));
+  for(var i=0;i<Math.max(1,Math.min(3,+q.get('prova')||1));i++)umani.push({nome:'Giocatore '+(i+1),p:i*3,c:i*4,pronto:true,sterzo:0});
+  parti();
+}else avviaTV();
+</script>
+</body>
+</html>
