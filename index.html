@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il caveau del Golfo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b1119;color:#eef2f6;font-family:Roboto,Arial,sans-serif;min-height:100vh}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;background:#1f3044;color:#fff;padding:14px;width:100%;text-align:left}
+button:focus{outline:3px solid #f5c542}
+button.oro{background:#f5c542;color:#151515;font-weight:bold;text-align:center}
+button.fatto{opacity:.55}
+button.scelto{background:#f5c542;color:#151515}
+.hide{display:none!important}
+/* TV */
+#tv{height:100vh;display:flex;flex-direction:column;padding:2vh 2vw;gap:1.5vh;overflow:hidden}
+.barra{display:flex;justify-content:space-between;align-items:center;font-size:2.6vh;color:#f5c542;gap:2vw}
+#centro{flex:1;display:flex;gap:2vw;min-height:0}
+#scena{flex:1;display:flex;flex-direction:column;gap:1.5vh;min-width:0;min-height:0}
+#disegno{flex:1;min-height:0;background:#111b28;border-radius:14px;overflow:hidden}
+#disegno svg{width:100%;height:100%;display:block}
+#testo{background:#141f2e;border-left:6px solid #f5c542;border-radius:10px;padding:1.6vh 1.6vw;font-size:2.7vh;line-height:1.35;white-space:pre-line}
+#lato{width:27vw;display:flex;flex-direction:column;gap:1.5vh;min-height:0}
+#mappa{height:45vh}
+#mappa svg{width:100%;height:100%}
+#prove{flex:1;overflow:auto;font-size:2vh;background:#141f2e;border-radius:10px;padding:1.2vh 1vw}
+#prove li{margin:0 0 .8vh 1.2em}
+#inizio{position:fixed;top:0;left:0;right:0;bottom:0;background:#0b1119;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4vh 6vw;gap:3vh;z-index:5}
+#istruzioni{font-size:3vh;background:#1f3044;border-radius:14px;padding:2vh 3vw;line-height:1.6}
+#intro{font-size:3.4vh;line-height:1.5;max-width:75vw}
+#conto{font-size:6vh;color:#f5c542}
+#sala{display:flex;gap:4vw;align-items:center;justify-content:center;flex-wrap:wrap}
+#qr{background:#fff;padding:12px;border-radius:10px}
+#codice{font-size:7vh;letter-spacing:.3em;color:#f5c542}
+/* telefono */
+#tel{max-width:520px;margin:0 auto;padding:14px 16px 40px;display:flex;flex-direction:column;gap:10px}
+#tel h2{font-size:17px;color:#f5c542;margin-top:8px}
+#tel p{line-height:1.45}
+.box{background:#141f2e;border-radius:10px;padding:12px;white-space:pre-line;line-height:1.45}
+/* prova su un solo schermo */
+body.prova #tv{height:72vh;font-size:80%}
+body.prova #tel{border-top:4px solid #f5c542}
+</style>
+</head>
+<body>
+
+<div id="tv" class="hide">
+  <div class="barra"><span>IL CAVEAU DEL GOLFO</span><span id="ora"></span><span id="giocatori"></span></div>
+  <div id="centro">
+    <div id="scena"><div id="disegno"></div><div id="testo"></div></div>
+    <div id="lato"><div id="mappa"></div><div id="prove"></div></div>
+  </div>
+  <div id="inizio">
+    <div id="istruzioni"></div>
+    <div id="sala">
+      <div id="qr"></div>
+      <div><p>Inquadra il QR con il telefono<br>Codice stanza</p><div id="codice">....</div><p id="stato">Collegamento in corso...</p></div>
+    </div>
+    <div id="intro" class="hide"></div>
+    <div id="conto" class="hide"></div>
+  </div>
+</div>
+
+<div id="tel" class="hide"></div>
+
+<script>
+var caricati = {};
+function carica(urls, fatto, errore) {
+  if (!urls.length) { errore(); return; }
+  var s = document.createElement('script');
+  s.src = urls[0];
+  s.onload = fatto;
+  s.onerror = function () { carica(urls.slice(1), fatto, errore); };
+  document.head.appendChild(s);
+}
+var PEER = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+var QR = ['https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'];
+var PREFISSO = 'caveau-golfo-';
+function $(id) { return document.getElementById(id); }
+
+/* ---------- STORIA ---------- */
+var ISTRUZIONI = '<b>COSA DEVI FARE</b><br>1. Collega il telefono &nbsp; 2. Cerca e confronta gli indizi<br>3. Trova il ladro e i soldi &nbsp; 4. Chiama la polizia';
+var INTRO = "Lunedì mattina, a Cagliari, dal caveau del Banco del Golfo mancano 2,4 milioni di euro. Nessuno scasso, nessun allarme. Avete tempo fino a martedì alle 21, poi il ladro sparisce.";
+var SCADENZA = 36, LIMITE_CAPANNO = 32; /* ore dalle 9 di lunedì */
+
+/* id, città, nome sul telefono, ore, requisiti, disegno, testo, prova [id, testo] */
+var S = [];
+function scena(id, citta, nome, ore, serve, dis, testo, prova) {
+  S.push({ id: id, citta: citta, nome: nome, ore: ore, serve: serve, dis: dis, testo: testo, prova: prova });
+}
+scena('caveau','Cagliari','Entra nel caveau',1,[],'caveau',
+ "Nessuna porta forzata. Chi è entrato aveva il permesso.\nUltimo conteggio: venerdì alle 13. Il bottino era in banconote da 50 euro.",
+ ['peso','Il bottino (48.000 banconote da 50) pesa circa 44 kg: servono delle casse.']);
+scena('registro','Cagliari','Leggi il registro accessi',1,['caveau'],'registro',
+ "REGISTRO DI VENERDÌ\n13:00 M. Sanna chiude il conteggio\n16:30 M. Loi, manutenzione (ordine firmato F. Murru)\n17:40 A. Piras apre l'uscita di servizio: 3 casse, \"vecchi apparecchi\", 47 kg",
+ ['casse','Venerdì alle 17:40 Mirko Loi ha portato fuori 3 casse per 47 kg.']);
+scena('filippo','Cagliari','Interroga Filippo (direttore)',1,['caveau'],'filippo',
+ "FILIPPO MURRU, 58 anni, direttore\n\"Ho dei debiti, lo ammetto. Ma i miei soldi non c'entrano con quelli della banca. L'ordine di manutenzione me l'ha chiesto il tecnico per email.\"",
+ ['filippo','La manutenzione di venerdì è stata richiesta dal tecnico.']);
+scena('melissa','Cagliari','Interroga Melissa (cassiera)',1,['caveau'],'melissa',
+ "MELISSA SANNA, 31 anni, cassiera\n\"Venerdì ho chiuso io: era tutto lì. L'auto nuova? Un regalo di mia nonna, c'è il bonifico.\"",
+ ['melissa',"L'auto di Melissa è un regalo della nonna: bonifico verificato."]);
+scena('artur','Cagliari','Interroga Artur (guardia)',1,['caveau'],'artur',
+ "ARTUR PIRAS, 44 anni, guardia\n\"Sabato notte non mi sono mai mosso dalla mia postazione.\"\nGli sfugge uno sguardo verso il bar di fronte.",
+ ['artur','Artur dice di non essersi mai mosso sabato notte.']);
+scena('mirko','Cagliari','Interroga Mirko (tecnico)',1,['caveau'],'mirko',
+ "MIRKO LOI, 39 anni, tecnico di allarmi e telecamere\n\"Venerdì ho ritirato tre casse di vecchi apparecchi, poi sono andato dritto a casa, a Cagliari. Controllate pure il mio furgone.\"",
+ ['casa','Mirko dichiara: venerdì dopo il lavoro è andato a casa a Cagliari.']);
+scena('rossella','Cagliari','Interroga Rossella (imprenditrice)',1,['caveau'],'rossella',
+ "ROSSELLA COSSU, 47 anni, imprenditrice\n\"Quella banca mi ha rovinata! Ma non ho rubato niente.\"\nUn vicino aggiunge: \"Ha mandato delle casse a Iglesias.\"",
+ ['rossella','Delle casse di Rossella sono andate a Iglesias.']);
+scena('furgone','Cagliari','Controlla il furgone del tecnico',1,['mirko'],'furgone',
+ "Il tecnico vi lascia controllare. Troppo tranquillo?\nSul pavimento ci sono strani granelli bianchi e tondi, come chicchi di riso.\nSul cruscotto: la stampa di un biglietto per la Corsica.",
+ ['granelli','Nel furgone di Mirko: granelli bianchi e tondi.']);
+scena('video','Cagliari','Guarda i filmati di sabato',1,['registro'],'video',
+ "Telecamera esterna. La data dice: SABATO 23:00.\nCorridoi vuoti, strada perfettamente asciutta. Tutto normale. O no?\nLe telecamere le gestisce il tecnico.",
+ ['asciutta','Nel filmato di "sabato notte" la strada è asciutta.']);
+scena('bar','Cagliari','Parla con il barista',1,['artur','video'],'bar',
+ "IL BARISTA\n\"Artur era qui all'una di notte. Me lo ricordo: diluviava da ore, è entrato fradicio.\"\nIl bollettino meteo conferma: sabato notte nubifragio su Cagliari.",
+ ['pioggia','Sabato notte diluviava: il filmato è falso, registrato un altro giorno.']);
+scena('iglesias','Iglesias','Vai alla vecchia miniera',4,['rossella'],'miniera',
+ "Un testimone ha visto delle casse in un capannone vicino alla miniera.\nLe aprite... dentro ci sono stampi per ceramica: Rossella li nasconde ai creditori. Pista falsa.",
+ ['iglesias','Le casse di Iglesias contengono solo stampi per ceramica.']);
+scena('teresa','Santa Teresa','Vai al porto di Santa Teresa',8,['furgone'],'porto',
+ "BIGLIETTAIA\n\"Sì, c'è un posto per la Corsica a nome Loi. Ma senza veicolo. Strano: al telefono chiedeva degli orari da Porto Torres.\"",
+ ['corsica','Il biglietto per la Corsica è senza furgone: è un depistaggio.']);
+scena('torres','Porto Torres','Controlla le prenotazioni a Porto Torres',3,['teresa'],'porto',
+ "La targa del furgone di Mirko è prenotata sul traghetto per Genova: MARTEDÌ ore 21:00.",
+ ['traghetto','Il furgone di Mirko è prenotato a Porto Torres, martedì alle 21.']);
+scena('strada','Oristano','Segui la carta di pagamento (SS131)',2,['mirko','video'],'benzina',
+ "Ha detto di essere andato a casa.\nSCONTRINO: distributore di Sanluri, SS131 direzione Oristano.\nVenerdì ore 19:12, carta intestata a M. Loi.",
+ ['scontrino','Venerdì alle 19:12 Mirko era a Sanluri, non a casa.']);
+scena('oristano','Oristano','Cerca le telecamere di Oristano',1,['strada'],'video',
+ "Parcheggio alla periferia di Oristano, venerdì ore 20:05: un furgone bianco prende la strada per Cabras.",
+ ['targa','Venerdì sera il furgone va da Oristano verso Cabras.']);
+scena('arutas','Oristano','Analizza la sabbia a Is Arutas',1,['furgone','oristano'],'spiaggia',
+ "Quella sabbia esiste in pochi posti.\nI granelli di quarzo di Is Arutas sono identici a quelli trovati nel furgone.",
+ ['quarzo','I granelli nel furgone di Mirko vengono dalla zona di Is Arutas.']);
+scena('pescatore','Oristano','Parla con un pescatore a Cabras',1,['oristano'],'capanni',
+ "PESCATORE\n\"Il capanno in fondo? L'ho affittato a uno di Cagliari con un furgone bianco. Ha scaricato tre casse. Torna domani pomeriggio, ha detto.\"",
+ ['pescatore','Un uomo di Cagliari ha scaricato 3 casse in un capanno di Cabras.']);
+scena('capanno','Oristano','Guarda dentro il capanno',1,['pescatore'],'capanno',
+ "Dalla finestrella si vedono tre casse sotto una rete da pesca. Su una c'è l'etichetta del Banco del Golfo.\nNon toccate niente: chiamate la polizia.",
+ ['capanno','Tre casse con l\'etichetta della banca nel capanno di Cabras.']);
+
+var SOSPETTI = ['Filippo','Melissa','Artur','Mirko','Rossella'];
+var LUOGHI = ['Casa di Filippo','Magazzino di Cagliari','Miniera di Iglesias','Capanno di Cabras','Porto di Santa Teresa'];
+var FORTI = ['casse','peso','pioggia','scontrino','targa','quarzo','pescatore','capanno','traghetto'];
+
+/* ---------- DISEGNI ---------- */
+var R = function (x,y,w,h,f,extra) { return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+f+'" '+(extra||'')+'/>'; };
+var C = function (x,y,r,f) { return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'"/>'; };
+var P = function (d,f,extra) { return '<path d="'+d+'" fill="'+f+'" '+(extra||'')+'/>'; };
+var T = function (x,y,t,s,f) { return '<text x="'+x+'" y="'+y+'" font-size="'+s+'" fill="'+f+'" text-anchor="middle" font-family="Arial">'+t+'</text>'; };
+function svg(c) { return '<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid meet">'+c+'</svg>'; }
+function ripeti(n,f) { var o=''; for (var i=0;i<n;i++) o+=f(i); return o; }
+function cassa(x,y) { return R(x,y,110,75,'#8a5a2b','stroke="#4d2f12" stroke-width="4"')+P('M'+x+' '+y+'l110 75M'+(x+110)+' '+y+'l-110 75','none','stroke="#4d2f12" stroke-width="3"'); }
+function pioggia() { return ripeti(70,function(i){var x=(i*97)%800,y=(i*53)%420;return '<line x1="'+x+'" y1="'+y+'" x2="'+(x-8)+'" y2="'+(y+24)+'" stroke="#8fb6e0" stroke-width="1.5" opacity=".6"><animateTransform attributeName="transform" type="translate" from="0 -30" to="-10 40" dur="0.6s" repeatCount="indefinite"/></line>';}); }
+function persona(nome,pelle,capelli,abito,lunghi,barba) {
+  return R(0,0,800,450,'#263445') + ripeti(12,function(i){return R(0,i*38,800,14,'#2c3c50');}) +
+   (lunghi ? P('M295 200Q290 60 400 62Q510 60 505 200L520 330H280Z',capelli) : '') +
+   P('M230 450Q245 320 360 300H440Q555 320 570 450Z',abito) + R(372,255,56,60,pelle) +
+   '<ellipse cx="400" cy="185" rx="82" ry="100" fill="'+pelle+'"/>' +
+   P('M316 175Q305 78 400 76Q495 78 484 175Q465 125 420 118Q365 140 316 175Z',capelli) +
+   (barba ? P('M335 220Q340 292 400 292Q460 292 465 220Q440 258 400 252Q360 258 335 220Z',capelli,'opacity=".85"') : '') +
+   C(368,180,7,'#222')+C(432,180,7,'#222') + P('M352 162h32M416 162h32','none','stroke="'+capelli+'" stroke-width="6"') +
+   P('M400 188l-8 34h16','none','stroke="#8a5a45" stroke-width="3"') + P('M375 245q25 8 50 0','none','stroke="#7a3b35" stroke-width="5"') +
+   R(300,400,200,36,'#f5c542') + T(400,426,nome,24,'#151515');
+}
+var D = {
+ citta: function(){ return R(0,0,800,450,'#152238')+C(690,80,35,'#cfd8e8')+ripeti(11,function(i){var h=110+(i*67)%150;return R(i*75,380-h,68,h,'#24344c')+ripeti(12,function(j){return R(i*75+10+(j%3)*20,395-h+Math.floor(j/3)*25,9,12,(i+j)%3?'#f4d58d':'#33486a');});})+R(0,380,800,70,'#0e1a2c')+R(285,270,230,110,'#d9cfc0')+P('M270 270L400 215L530 270Z','#b7ab99')+ripeti(4,function(i){return R(310+i*55,285,20,95,'#8d8272');})+T(400,262,'BANCO DEL GOLFO',19,'#1b1b1b')+C(300,385,9,'#2f7bff')+C(500,385,9,'#ff3b3b')+pioggia(); },
+ caveau: function(){ return R(0,0,800,450,'#2b2f36')+ripeti(3,function(i){return R(60,90+i*100,470,12,'#8b939d');})+ripeti(5,function(i){return R(60+i*117,60,10,340,'#6d747d');})+T(295,170,'VUOTO',34,'#59616c')+C(660,240,135,'#9aa3ae')+C(660,240,105,'#777f8a')+C(660,240,30,'#444b54')+ripeti(8,function(i){return '<line x1="660" y1="240" x2="660" y2="150" stroke="#444b54" stroke-width="9" transform="rotate('+i*45+' 660 240)"/>';})+R(0,400,800,50,'#1b1e23'); },
+ registro: function(){ return R(0,0,800,450,'#5a4634')+R(190,30,420,390,'#f3eedf')+T(400,75,'REGISTRO ACCESSI',28,'#222')+ripeti(8,function(i){return R(225,110+i*35,350,2,'#b9b09a');})+T(400,135,'13:00  M. Sanna',20,'#1d2f6f')+T(400,205,'16:30  M. Loi',20,'#1d2f6f')+T(400,275,'17:40  A. Piras - 3 casse',20,'#1d2f6f')+C(520,365,40,'none')+'<circle cx="520" cy="365" r="38" fill="none" stroke="#a22" stroke-width="4"/>'+T(520,372,'BANCA',16,'#a22'); },
+ filippo: function(){ return persona('FILIPPO','#d9a98a','#9a9a9a','#1c2433',false,false); },
+ melissa: function(){ return persona('MELISSA','#e8bd9d','#3a2316','#7b2f45',true,false); },
+ artur: function(){ return persona('ARTUR','#c99573','#1c1512','#27456b',false,true); },
+ mirko: function(){ return persona('MIRKO','#dcab87','#6b4423','#4b5a3a',false,false); },
+ rossella: function(){ return persona('ROSSELLA','#e2b191','#8e3b1f','#3d2f55',true,false); },
+ furgone: function(){ return R(0,0,800,450,'#8fa9bf')+R(0,340,800,110,'#555b62')+P('M150 130H520V340H150Z','#eef1f3')+P('M520 180H610L680 260V340H520Z','#e1e5e8')+P('M535 195H600L650 255H535Z','#46627a')+R(180,160,200,180,'#33373c')+ripeti(40,function(i){return C(190+(i*47)%180,315+(i*13)%22,3,'#fff');})+C(250,345,45,'#15171a')+C(250,345,18,'#999')+C(580,345,45,'#15171a')+C(580,345,18,'#999'); },
+ video: function(){ return R(0,0,800,450,'#10140f')+P('M250 450L360 170H440L550 450Z','#3b4038')+R(80,110,200,240,'#232a22')+R(520,110,200,240,'#232a22')+R(120,160,50,60,'#6d7560')+R(600,160,50,60,'#6d7560')+ripeti(22,function(i){return R(0,i*21,800,2,'#000','opacity=".4"');})+C(45,40,11,'#e33')+T(95,48,'REC',24,'#fff')+T(660,48,'CAM 2',24,'#cfe8c8'); },
+ bar: function(){ return R(0,0,800,450,'#1b2438')+R(120,90,560,300,'#6b3f2a')+R(160,170,200,170,'#f2c879')+R(430,170,130,220,'#3b2417')+R(120,90,560,55,'#a7352f')+T(400,128,'BAR DEL PORTO',30,'#fff')+pioggia(); },
+ miniera: function(){ return R(0,0,800,450,'#c9a27a')+P('M0 300L200 90L360 260L520 120L800 320V450H0Z','#7a5b45')+R(420,180,26,170,'#4a3a2e')+R(400,165,66,20,'#4a3a2e')+R(130,260,230,120,'#8d857b')+P('M115 265L245 205L375 265Z','#5e4a3c')+R(210,300,70,80,'#2b2520')+cassa(500,340)+cassa(620,340); },
+ porto: function(){ return R(0,0,800,450,'#9cc7e6')+R(0,270,800,180,'#1f5d86')+P('M180 270H620L570 350H230Z','#f4f4f4')+R(260,205,280,65,'#fff')+ripeti(9,function(i){return R(275+i*29,222,16,16,'#1f5d86');})+R(420,150,45,55,'#c33')+R(0,370,800,80,'#777d83')+ripeti(8,function(i){return R(40+i*100,355,16,28,'#333');}); },
+ benzina: function(){ return R(0,0,800,450,'#e9a15b')+R(0,330,800,120,'#3d4045')+ripeti(9,function(i){return R(i*95,388,50,8,'#eee');})+R(150,110,500,45,'#c0392b')+T(400,142,'DISTRIBUTORE SANLURI - SS131',24,'#fff')+R(190,155,18,175,'#ddd')+R(590,155,18,175,'#ddd')+R(360,215,80,115,'#f4f4f4')+R(372,228,56,32,'#222')+T(400,251,'19:12',18,'#5f5'); },
+ spiaggia: function(){ return R(0,0,800,450,'#a8d8f0')+R(0,200,800,120,'#1f93a8')+R(0,290,800,160,'#efe6d2')+ripeti(160,function(i){return C((i*83)%800,300+(i*37)%145,3+i%3,i%4?'#fffaf0':'#d9c9b0');})+C(660,80,45,'#ffe27a'); },
+ capanni: function(){ return R(0,0,800,450,'#f0b98a')+R(0,300,800,150,'#2e6d74')+ripeti(3,function(i){var x=80+i*240;return R(x,210,160,110,'#a98b55')+P('M'+(x-20)+' 215L'+(x+80)+' 130L'+(x+180)+' 215Z','#7c6236')+R(x+60,250,40,70,'#3c2f1a');})+P('M300 380H500L465 420H335Z','#5b3a22'); },
+ capanno: function(){ return R(0,0,800,450,'#3a2e1d')+ripeti(16,function(i){return R(i*50,0,3,450,'#2a2014');})+cassa(230,290)+cassa(345,290)+cassa(460,290)+P('M200 250Q400 210 600 260L570 300Q400 270 230 300Z','none','stroke="#cfc6a8" stroke-width="3"')+R(355,330,90,22,'#fff')+T(400,346,'B. DEL GOLFO',12,'#111'); },
+ polizia: function(){ return R(0,0,800,450,'#101a30')+R(0,330,800,120,'#333840')+P('M220 320V260L300 250L350 200H480L540 252L600 265V320Z','#1c4fa1')+R(220,285,380,14,'#fff')+T(410,318,'POLIZIA',26,'#fff')+C(290,325,35,'#111')+C(530,325,35,'#111')+'<rect x="370" y="178" width="80" height="22" fill="#38f"><animate attributeName="fill" values="#38f;#f33;#38f" dur="0.6s" repeatCount="indefinite"/></rect>'; },
+ fuga: function(){ return D.porto()+T(400,80,'IL TRAGHETTO È PARTITO',42,'#8b0000'); }
+};
+
+/* posizioni sulla mappa */
+var CITTA = { 'Santa Teresa':[140,25], 'Porto Torres':[52,66], 'Oristano':[75,215], 'Iglesias':[62,305], 'Cagliari':[140,320] };
+function mappa() {
+  var visibili = { Cagliari: true };
+  S.forEach(function (s) { if (sbloccata(s)) visibili[s.citta] = true; });
+  var o = P('M45 75L70 55L80 75L120 40L140 15L165 30L195 55L185 80L205 105L190 150L185 210L190 270L180 335L150 320L125 345L105 370L80 340L55 345L50 300L65 270L85 240L70 225L65 200L55 175L75 150L60 120L45 100Z','#27402f','stroke="#8fbf93" stroke-width="2"');
+  Object.keys(CITTA).forEach(function (n) {
+    var p = CITTA[n], on = visibili[n], qui = stato.citta === n;
+    o += C(p[0], p[1], qui ? 10 : 6, qui ? '#ff5a4f' : on ? '#f5c542' : '#66707c') + T(p[0], p[1] - 13, n, 14, on ? '#fff' : '#77818d');
+  });
+  return '<svg viewBox="0 0 240 390">' + o + '</svg>';
+}
+
+/* ---------- GIOCO (gira sulla TV) ---------- */
+var stato, collegati = [], prova = false;
+function nuovo() { stato = { fase: 'sala', ore: 0, citta: 'Cagliari', fatte: [], prove: [], testo: '', dis: 'citta', ultimo: '', avviso: '' }; }
+function sbloccata(s) { return s.serve.every(function (r) { return stato.fatte.indexOf(r) >= 0; }); }
+function orario() {
+  var t = 9 + stato.ore;
+  var g = t < 24 ? 'Lunedì' : t < 48 ? 'Martedì' : 'Mercoledì';
+  return g + ' ' + (t % 24) + ':00';
+}
+function vista() {
+  return {
+    fase: stato.fase, ora: orario(), testo: stato.testo, avviso: stato.avviso, intro: INTRO, prove: stato.prove,
+    azioni: S.filter(sbloccata).map(function (s) { return { id: s.id, citta: s.citta, nome: s.nome, ore: s.ore, fatta: stato.fatte.indexOf(s.id) >= 0 }; })
+  };
+}
+function voce(t) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(t.replace(/\n/g, '. '));
+  u.lang = 'it-IT';
+  speechSynthesis.speak(u);
+}
+function disegna() {
+  $('ora').textContent = orario() + ' · scadenza Martedì 21:00';
+  $('giocatori').textContent = 'Detective: ' + (prova ? 1 : collegati.length) + '/5';
+  if (stato.ultimo !== stato.dis + stato.testo) {
+    stato.ultimo = stato.dis + stato.testo;
+    $('disegno').innerHTML = svg(D[stato.dis]());
+    $('testo').textContent = stato.testo;
+  }
+  $('mappa').innerHTML = mappa();
+  $('prove').innerHTML = '<b>PROVE E INDIZI</b><ul>' + stato.prove.slice().reverse().map(function (p) { return '<li>' + p.t + '</li>'; }).join('') + '</ul>';
+}
+function aggiorna() {
+  disegna();
+  var v = vista();
+  collegati.forEach(function (c) { if (c.open) c.send(v); });
+  if (prova) telefono(v);
+}
+function mostra(dis, testo) { stato.dis = dis; stato.testo = testo; voce(testo); }
+function avvia() {
+  if (stato.fase !== 'sala') return;
+  stato.fase = 'intro';
+  $('sala').className = 'hide';
+  $('intro').className = ''; $('intro').textContent = INTRO;
+  $('conto').className = '';
+  voce(INTRO);
+  var n = 15;
+  $('conto').textContent = n;
+  var timer = setInterval(function () {
+    n--; $('conto').textContent = n;
+    if (n <= 0) {
+      clearInterval(timer);
+      $('inizio').className = 'hide';
+      stato.fase = 'gioco';
+      mostra('citta', 'Lunedì, ore 9. Dal Banco del Golfo sono spariti 2,4 milioni.\nCominciate dal caveau.');
+      aggiorna();
+    }
+  }, 1000);
+  aggiorna();
+}
+function fine(dis, testo) { stato.fase = 'fine'; mostra(dis, testo); }
+function comando(m) {
+  if (!m) return;
+  stato.avviso = '';
+  if (m.tipo === 'avvia') { avvia(); return; }
+  if (m.tipo === 'ricomincia' && stato.fase === 'fine') {
+    nuovo(); $('inizio').className = ''; $('sala').className = ''; $('intro').className = 'hide'; $('conto').className = 'hide';
+  }
+  if (stato.fase === 'gioco' && m.tipo === 'azione') {
+    var s = S.filter(function (x) { return x.id === m.id; })[0];
+    if (s && sbloccata(s)) {
+      if (stato.fatte.indexOf(s.id) < 0) {
+        stato.ore += s.ore;
+        stato.fatte.push(s.id);
+        stato.prove.push({ id: s.prova[0], t: s.prova[1] });
+      }
+      stato.citta = s.citta;
+      mostra(s.dis, s.testo);
+      if (stato.ore >= SCADENZA) fine('fuga', 'Martedì ore 21. Il ladro è fuggito con i soldi.');
+    }
+  }
+  if (stato.fase === 'gioco' && m.tipo === 'polizia') chiama(m);
+  aggiorna();
+}
+function chiama(m) {
+  var trovate = stato.prove.map(function (p) { return p.id; });
+  var prove = (m.prove || []).filter(function (p, i, a) { return a.indexOf(p) === i && trovate.indexOf(p) >= 0; });
+  if (prove.length !== 3) { stato.avviso = 'Servono tre prove.'; return; }
+  var giusto = m.chi === 'Mirko' && m.dove === 'Capanno di Cabras' && prove.every(function (p) { return FORTI.indexOf(p) >= 0; });
+  if (!giusto) {
+    stato.ore += 3;
+    stato.avviso = 'La polizia non è convinta. Avete perso 3 ore.';
+    mostra('polizia', 'POLIZIA\n"Con questi elementi non possiamo arrestare nessuno. Ricontrollate."');
+    if (stato.ore >= SCADENZA) fine('fuga', 'Martedì ore 21. Il ladro è fuggito con i soldi.');
+    return;
+  }
+  var dove = stato.ore <= LIMITE_CAPANNO
+    ? 'Le volanti circondano il capanno di Cabras. Mirko arriva a ritirare le casse e viene arrestato.'
+    : 'Il capanno è già vuoto! La polizia corre a Porto Torres e ferma il furgone prima che salga sul traghetto.';
+  stato.citta = stato.ore <= LIMITE_CAPANNO ? 'Oristano' : 'Porto Torres';
+  fine('polizia', dove + '\nCASO RISOLTO: 2.400.000 euro tornano al Banco del Golfo.');
+}
+
+/* ---------- TELEFONO ---------- */
+var invia, ultimaVista, scelta = { aperta: false, chi: '', dove: '', prove: [] };
+function el(tag, testo, classe, click) {
+  var e = document.createElement(tag);
+  if (testo) e.textContent = testo;
+  if (classe) e.className = classe;
+  if (click) e.onclick = click;
+  $('tel').appendChild(e);
+  return e;
+}
+function telefono(v) {
+  ultimaVista = v;
+  $('tel').innerHTML = '';
+  if (v.fase === 'sala') { el('h2', 'Sei dentro, detective!'); el('p', 'Quando ci siete tutti (da 1 a 5), iniziate.'); el('button', 'INIZIA IL CASO', 'oro', function () { invia({ tipo: 'avvia' }); }); scelta = { aperta: false, chi: '', dove: '', prove: [] }; return; }
+  if (v.fase === 'intro') { el('h2', 'Guardate la TV'); el('div', v.intro, 'box'); return; }
+  el('h2', v.ora);
+  if (v.avviso) el('div', v.avviso, 'box');
+  el('div', v.testo, 'box');
+  if (v.fase === 'fine') { el('button', 'GIOCA DI NUOVO', 'oro', function () { invia({ tipo: 'ricomincia' }); }); return; }
+  if (scelta.aperta) { schedaPolizia(v); return; }
+  el('button', '📞 CHIAMA LA POLIZIA', 'oro', function () { scelta.aperta = true; telefono(ultimaVista); });
+  ['Cagliari', 'Iglesias', 'Santa Teresa', 'Porto Torres', 'Oristano'].forEach(function (c) {
+    var lista = v.azioni.filter(function (a) { return a.citta === c; });
+    if (!lista.length) return;
+    el('h2', c.toUpperCase());
+    lista.forEach(function (a) {
+      el('button', (a.fatta ? '✓ ' : '') + a.nome + (a.fatta ? '' : ' (' + a.ore + 'h)'), a.fatta ? 'fatto' : '', function () { invia({ tipo: 'azione', id: a.id }); });
+    });
+  });
+  var d = el('details'); var s = document.createElement('summary'); s.textContent = 'Rileggi il caso'; d.appendChild(s);
+  var p = document.createElement('p'); p.textContent = v.intro; d.appendChild(p);
+}
+function gruppo(titolo, voci, scelto, click) {
+  el('h2', titolo);
+  voci.forEach(function (x) { el('button', x[1], scelto(x[0]) ? 'scelto' : '', function () { click(x[0]); telefono(ultimaVista); }); });
+}
+function schedaPolizia(v) {
+  var coppie = function (a) { return a.map(function (x) { return [x, x]; }); };
+  gruppo('Chi è stato?', coppie(SOSPETTI), function (x) { return scelta.chi === x; }, function (x) { scelta.chi = x; });
+  gruppo('Dove sono i soldi?', coppie(LUOGHI), function (x) { return scelta.dove === x; }, function (x) { scelta.dove = x; });
+  gruppo('Scegli 3 prove (' + scelta.prove.length + '/3)', v.prove.map(function (p) { return [p.id, p.t]; }),
+    function (x) { return scelta.prove.indexOf(x) >= 0; },
+    function (x) { var i = scelta.prove.indexOf(x); if (i >= 0) scelta.prove.splice(i, 1); else if (scelta.prove.length < 3) scelta.prove.push(x); });
+  var ok = el('button', 'INVIA ALLA POLIZIA', 'oro', function () {
+    var m = { tipo: 'polizia', chi: scelta.chi, dove: scelta.dove, prove: scelta.prove.slice() };
+    scelta = { aperta: false, chi: '', dove: '', prove: [] };
+    invia(m);
+  });
+  ok.disabled = !(scelta.chi && scelta.dove && scelta.prove.length === 3);
+  ok.style.opacity = ok.disabled ? 0.4 : 1;
+  el('button', 'Torna alle indagini', '', function () { scelta.aperta = false; telefono(ultimaVista); });
+}
+
+/* ---------- AVVIO ---------- */
+function avviaTV() {
+  $('tv').className = '';
+  $('istruzioni').innerHTML = ISTRUZIONI;
+  nuovo(); disegna();
+  carica(PEER, apriStanza, function () { $('stato').textContent = 'Errore: controlla internet e ricarica la pagina.'; });
+}
+function apriStanza() {
+  var lettere = 'ABCDEFGHJKLMNPQRSTUVWXYZ', codice = ripeti(4, function () { return lettere.charAt(Math.floor(Math.random() * lettere.length)); });
+  var peer = new Peer(PREFISSO + codice);
+  peer.on('open', function () {
+    var link = location.href.split('?')[0].split('#')[0] + '?stanza=' + codice;
+    $('codice').textContent = codice;
+    $('stato').textContent = 'Detective collegati: 0/5';
+    carica(QR, function () { new QRCode($('qr'), { text: link, width: 220, height: 220 }); }, function () { $('qr').style.color = '#000'; $('qr').textContent = link; });
+  });
+  peer.on('error', function () { $('stato').textContent = 'Errore di collegamento: ricarica la pagina.'; });
+  peer.on('connection', function (c) {
+    c.on('open', function () {
+      if (collegati.length >= 5) { c.send({ fase: 'pieno' }); return; }
+      collegati.push(c);
+      $('stato').textContent = 'Detective collegati: ' + collegati.length + '/5';
+      aggiorna();
+    });
+    c.on('data', function (m) { if (collegati.indexOf(c) >= 0) comando(m); });
+    c.on('close', function () {
+      collegati = collegati.filter(function (x) { return x !== c; });
+      $('stato').textContent = 'Detective collegati: ' + collegati.length + '/5';
+      disegna();
+    });
+  });
+}
+function avviaTelefono(codice) {
+  $('tel').className = '';
+  el('p', 'Collegamento alla TV...');
+  var errore = function (t) { $('tel').innerHTML = ''; el('div', t, 'box'); el('button', 'Riprova', 'oro', function () { location.reload(); }); };
+  carica(PEER, function () {
+    var peer = new Peer();
+    peer.on('open', function () {
+      var c = peer.connect(PREFISSO + codice.toUpperCase(), { reliable: true });
+      invia = function (m) { c.send(m); };
+      c.on('data', function (v) { if (v.fase === 'pieno') errore('La squadra è al completo (5 detective).'); else telefono(v); });
+      c.on('close', function () { errore('Collegamento con la TV perso.'); });
+    });
+    peer.on('error', function () { errore('Non trovo la TV. Controlla il codice.'); });
+  }, function () { errore('Errore: controlla la connessione internet.'); });
+}
+var parametri = new URLSearchParams(location.search);
+if (parametri.get('stanza')) avviaTelefono(parametri.get('stanza'));
+else if (parametri.has('prova')) {
+  prova = true; document.body.className = 'prova';
+  $('tv').className = ''; $('tel').className = '';
+  $('istruzioni').innerHTML = ISTRUZIONI; $('sala').className = 'hide';
+  nuovo(); invia = comando; disegna(); telefono(vista());
+  $('inizio').style.position = 'absolute'; $('inizio').style.height = '72vh';
+} else avviaTV();
+</script>
+</body>
+</html>
