@@ -173,6 +173,88 @@ function quota(z){
 var strisce=[], fissi=[], porte=[];
 /* case, alberi e persone restano dritti: si alzano tutti insieme alla quota del loro centro */
 function rigido(v,z,fn){var a=v.length;fn();fissi.push([a,v.length,quota(z)]);}
+/* i negozi che si incontrano andando alla torre: nome, tipo, muro, insegna */
+var NEGOZI=[
+  ['Punti&Virgole','cartoleria','#ffe9b0','#1d5fa8'],['Granai Turrismarket','market','#f4f1ea','#c8202f'],
+  ['La Nuova Shopping','bazar','#bfe3f2','#e07b00'],['Bar Galleria','bar','#f6c9a0','#6b3a22'],
+  ['Mellow','bimbi','#f9cfd8','#1c9c94'],['Margó concept store','moda','#e9e4f5','#4b2d7f'],
+  ['Frama boutique','moda','#fbf3e4','#111111'],['Extra abbigliamento','moda','#d8ecd0','#2f6e3f'],
+  ['Bar Pasticceria Cristallo','bar','#ffdca8','#8c1f3c']];
+var negozi=[];
+function vicinoNegozio(x,z,d){return negozi.some(function(o){return Math.hypot(o.x-x,o.z-z)<d;});}
+/* sparsi nell'ordine giusto, alternati a destra e sinistra, dove c'è posto a terra */
+function postiNegozi(){
+  negozi=[];
+  var da=470, a=LUNG-230;
+  NEGOZI.forEach(function(n,i){
+    var voluto=da+(a-da)*i/(NEGOZI.length-1);
+    for(var k=0;k<80;k++){
+      var q=voluto+(k%2?1:-1)*Math.ceil(k/2)*5, l=(i+(k>40?1:0))%2?-1:1, c=punto(q);
+      var x=c.p[0]+c.r[0]*l*19, z=c.p[2]+c.r[2]*l*19;
+      if(!libero(x,z,12)||!lontanoRot(x,z,26)||inAcqua(x,z)||inAcqua(x+9,z)||inAcqua(x,z-9)||inAcqua(x-9,z)||nelParcheggio(x,z,9)||inParco(x,z,9)||vicinoNegozio(x,z,24))continue;
+      /* la facciata è un po' girata verso chi arriva, così l'insegna si legge */
+      var nx=-c.r[0]*l-c.f[0]*.6, nz=-c.r[2]*l-c.f[2]*.6, m=Math.hypot(nx,nz);
+      negozi.push({i:i,s:q,x:x,z:z,n:[nx/m,nz/m]}); break;
+    }
+  });
+}
+/* le scritte delle insegne: un solo disegno con una riga per negozio */
+function disegnaInsegne(){
+  var cv=document.createElement('canvas');cv.width=cv.height=1024;var g=cv.getContext('2d');
+  NEGOZI.forEach(function(n,i){
+    var y=i*102;
+    g.fillStyle=n[3];g.fillRect(0,y,1024,102);
+    g.strokeStyle='#f5d77a';g.lineWidth=6;g.strokeRect(9,y+9,1006,84);
+    var t=n[0].toUpperCase(), px=68; g.font='bold '+px+'px Arial';
+    while(g.measureText(t).width>960&&px>30){px-=2;g.font='bold '+px+'px Arial';}
+    g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,512,y+54);
+  });
+  return cv;
+}
+function negozio(v,o){
+  var n=o.n, t=[-n[1],n[0]], N=NEGOZI[o.i], tipo=N[1], muro=rgb(N[2]), tinta=rgb(N[3]), bianco=[1,1,1], scuro=[.16,.2,.26];
+  var w=tipo==='market'?15:12, d=8, h=7.4, ry=Math.atan2(n[0],n[1]), k, e;
+  function P(a,b,y){return [o.x+n[0]*(d/2+b)+t[0]*a,y,o.z+n[1]*(d/2+b)+t[1]*a];}
+  function F(a,b,y,l,al,c){quad(v,P(a+l/2,b,y-al/2),P(a-l/2,b,y-al/2),P(a-l/2,b,y+al/2),P(a+l/2,b,y+al/2),c);}
+  /* insegna: quattro angoli nell'ordine in cui li vede chi guarda */
+  function scritta(a0,a1,a2,a3){
+    var m=MAT, v0=(o.i*102+2)/1024, v1=(o.i*102+100)/1024; MAT=12;
+    var nn=norm(cross(sub(a1,a0),sub(a2,a0)));
+    [[a0,0,v1],[a1,1,v1],[a2,1,v0],[a0,0,v1],[a2,1,v0],[a3,0,v0]].forEach(function(q){ver(v,q[0],nn,[q[1],q[2],0]);});
+    MAT=m;
+  }
+  ombraCasa(o.x,o.z,w,d,h,ry);
+  MAT=2;box(v,[o.x,h/2-.4,o.z],[w,h,d],muro,ry); box(v,[o.x,h-.25,o.z],[w+.5,.4,d+.5],bianco,ry);
+  MAT=0;F(0,.04,1.7,w-.5,3.5,tinta);
+  /* vetrina illuminata, con dentro la merce */
+  var vx=-1.2, vl=w-4.4; MAT=0;F(vx,.07,1.75,vl+.3,2.9,bianco); MAT=10;F(vx,.1,1.75,vl,2.6,[.99,.93,.74]); MAT=0;
+  if(tipo==='moda'||tipo==='bimbi'){ for(e=0;e<3;e++){var q=P(vx-vl/3+e*vl/3,.5,.32);persona(v,q[0],q[1],q[2],ry,(o.i*3+e*2+1)%12,'fermo');} }
+  else for(k=0;k<3;k++){F(vx,.13,.9+k*.8,vl-.3,.08,[.45,.3,.18]);
+    for(e=0;e<Math.floor(vl/.55);e++)F(vx-vl/2+.4+e*.55,.14,1.16+k*.8,.34,.4,rgb(MAGLIE[(e*5+k*3+o.i)%12]));}
+  for(e=0;e<=3;e++)F(vx-vl/2+e*vl/3,.66,1.75,.1,2.7,bianco);
+  /* porta a vetri */
+  F(w/2-1.6,.07,1.45,2.1,2.9,bianco);F(w/2-1.6,.1,1.4,1.8,2.65,scuro);F(w/2-1.6,.13,1.4,.1,2.65,bianco);F(w/2-1.35,.14,1.4,.12,.5,rgb('#f5c542'));
+  /* tenda a strisce */
+  for(e=0;e<Math.floor(vl/.7);e++){var a=vx-vl/2+e*.7, c=e%2?bianco:tinta;
+    quad(v,P(a+.7,.1,3.65),P(a,.1,3.65),P(a,1.5,3.05),P(a+.7,1.5,3.05),c); quad(v,P(a+.7,1.5,3.05),P(a,1.5,3.05),P(a,1.5,2.78),P(a+.7,1.5,2.78),c);}
+  /* insegna grande sulla facciata */
+  var sw=w-.8; scritta(P(sw/2,.22,3.8),P(-sw/2,.22,3.8),P(-sw/2,.22,4.95),P(sw/2,.22,4.95));
+  /* primo piano */
+  [-.3,0,.3].forEach(function(q){F(q*w,.05,6.05,1.6,1.5,bianco);MAT=9;F(q*w,.09,6.05,1.3,1.25,[.3,.5,.72]);MAT=0;F(q*w-1.1,.07,6.05,.5,1.5,tinta);F(q*w+1.1,.07,6.05,.5,1.5,tinta);});
+  /* insegna grande sul tetto, visibile da lontano */
+  var tw=w*.85;[-tw/2+.6,tw/2-.6].forEach(function(a){box(v,P(a,-1,h+.5),[.18,1.2,.18],scuro,ry);});
+  box(v,P(0,-1.1,h+1.6),[tw+.3,1.75,.14],rgb('#f5d77a'),ry);
+  scritta(P(tw/2,-1,h+.8),P(-tw/2,-1,h+.8),P(-tw/2,-1,h+2.4),P(tw/2,-1,h+2.4));
+  if(tipo==='bar')[-w/2+1.6,.2].forEach(function(a,j){
+    var q=P(a,3,0); tubo(v,[q[0],-.4,q[2]],[q[0],2.5,q[2]],.06,.06,[.8,.8,.82],5);
+    for(k=0;k<8;k++){var a0=k*.785,a1=a0+.785,c=k%2?bianco:tinta;tri(v,[q[0],2.9,q[2]],[q[0]+Math.cos(a0)*1.6,2.3,q[2]+Math.sin(a0)*1.6],[q[0]+Math.cos(a1)*1.6,2.3,q[2]+Math.sin(a1)*1.6],c);}
+    prisma(v,[q[0],.55,q[2]],.7,.08,10,bianco);
+    var s1=P(a-1,3,-.35); persona(v,s1[0],s1[1],s1[2],ry+1.57,(o.i+j*3)%12,'appoggio');
+  });
+  else if(tipo==='market')for(e=0;e<3;e++){var c=P(-w/2+1.5+e*1.1,1.6,.35);box(v,c,[.8,.6,1.1],[.7,.72,.76],ry);box(v,[c[0],-.15,c[2]],[.7,.25,.9],scuro,ry);}
+  else {[-w/2+.6,w/2-.4].forEach(function(a){var q=P(a,.9,0);box(v,[q[0],0,q[2]],[.8,.8,.8],rgb('#a8582f'),ry);MAT=7;sfera(v,[q[0],.8,q[2]],.6,.65,.6,rgb('#3f8a46'),4,7);MAT=0;});}
+  MAT=0;
+}
 function costruisciPista(){
   var PUNTI=PISTE[pista].punti; camp=[]; giri=[]; seme=7;
   var fitti=[];
@@ -233,6 +315,7 @@ function costruisciPista(){
   }
   bordo_=[];
   for(var z=FZ-14;z<=COSTA;z+=4){var m=-1e9;camp.forEach(function(c){if(Math.abs(c.p[2]-z)<15&&c.p[0]>m)m=c.p[0];});bordo_.push(m<-1e8?undefined:m);}
+  postiNegozi();
 }
 function punto(s){
   var x=Math.max(0,Math.min(camp.length-1.001,s/PASSO)), i=Math.floor(x), t=x-i, a=camp[i], b=camp[i+1];
@@ -678,7 +761,7 @@ function costruisciMondo(){
       [19+caso()*3,37+caso()*7,62+caso()*16].forEach(function(dist,fila){
         var x=c.p[0]+c.r[0]*l*dist, z=c.p[2]+c.r[2]*l*dist;
         var w=8+caso()*4, tipo=caso(), piani=2+Math.floor(caso()*2), col=colori[Math.floor(caso()*colori.length)];
-        if(!lontanoRot(x,z,30)||!libero(x,z,13))return;
+        if(!lontanoRot(x,z,30)||!libero(x,z,13)||vicinoNegozio(x,z,fila?22:17))return;
         if(z<FZ+4||inAcqua(x,z)||inAcqua(x-8,z)||inAcqua(x+8,z)||inAcqua(x,z-8)||nelParcheggio(x,z,9)||inParco(x,z,9))return;
         if(tipo<T.palme){rigido(v,z,function(){if(fila)albero(v,x,z,1,false);else palma(x,z);});return;}
         var rot=Math.atan2(c.f[0],c.f[2]), n=[-c.r[0]*l,-c.r[2]*l];
@@ -697,10 +780,10 @@ function costruisciMondo(){
   for(i=8;i<camp.length-6;i+=6){
     var c=camp[i]; if(c.loop||camp[i-4>0?i-4:0].loop||camp[i+4].loop||!lontanoRot(c.p[0],c.p[2],38))continue;
     var l=(i/6)%2?1:-1, P2=function(d){return [c.p[0]+c.r[0]*d,c.p[2]+c.r[2]*d];}, q=P2(l*11.6);
-    if(i%18===8&&libero(q[0],q[1],8.5)&&!inAcqua(q[0],q[1])){rigido(v,q[1],function(){ombraCasa(q[0],q[1],.3,.3,6.5,0);box(v,[q[0],3,q[1]],[.25,6.6,.25],rgb('#3d4450'));var t=P2(l*10.4);MAT=10;box(v,[t[0],6.2,t[1]],[1.6,.3,.5],rgb('#ffe9a0'),Math.atan2(c.f[0],c.f[2]));MAT=0;});}
+    if(i%18===8&&libero(q[0],q[1],8.5)&&!vicinoNegozio(q[0],q[1],13)&&!inAcqua(q[0],q[1])){rigido(v,q[1],function(){ombraCasa(q[0],q[1],.3,.3,6.5,0);box(v,[q[0],3,q[1]],[.25,6.6,.25],rgb('#3d4450'));var t=P2(l*10.4);MAT=10;box(v,[t[0],6.2,t[1]],[1.6,.3,.5],rgb('#ffe9a0'),Math.atan2(c.f[0],c.f[2]));MAT=0;});}
     q=P2(-l*12);
     if(pista===0&&(i<146||i>camp.length-130))continue;
-    if(caso()<.5&&libero(q[0],q[1],9)&&!inAcqua(q[0],q[1])){rigido(v,q[1],function(){MAT=7;sfera(v,[q[0],.3,q[1]],1.1,.9,1.1,rgb(caso()<.5?'#3f8f46':'#5aa04a'));MAT=0;});}
+    if(caso()<.5&&libero(q[0],q[1],9)&&!vicinoNegozio(q[0],q[1],13)&&!inAcqua(q[0],q[1])){rigido(v,q[1],function(){MAT=7;sfera(v,[q[0],.3,q[1]],1.1,.9,1.1,rgb(caso()<.5?'#3f8f46':'#5aa04a'));MAT=0;});}
     var s0=i*PASSO;
     if(s0<90||s0>LUNG-110)[-1,1].forEach(function(k){for(var n=0;n<3;n++){var q=P2(k*(10.3+caso()*1.5)),dz=caso()*7-3.5;
       var x=q[0]+c.f[0]*dz,z=q[1]+c.f[2]*dz,vr=Math.floor(caso()*12),po=caso()<.5?'esulta':'fermo';
@@ -726,6 +809,7 @@ function costruisciMondo(){
   prisma(v,[gx,0,gz-20],7,11,8,rgb('#cbb488')); prisma(v,[gx,0,gz+20],7,11,8,rgb('#cbb488'));
   rotonde.forEach(function(o){rigido(v,o.p[2],function(){var tutte=rotonde;rotonde=[o];isole(v);rotonde=tutte;});});
   viaPiemonte(v);
+  negozi.forEach(function(o){rigido(v,o.z,function(){negozio(v,o);});});
   var ult=rotonde[rotonde.length-1], tx=ult.p[0]+6, tz=FZ-32;
   torre(v,tx,tz); porto(v,tx,tz); parcheggio(v); parco(v);
   /* tutto segue le discese */
@@ -829,7 +913,7 @@ function initGL(){
   gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec3 p,n,c;uniform mat4 M,V;uniform float O,W;varying vec3 col,nn,wp;varying float d,sch;void main(){vec4 w=M*vec4(p,1.);sch=0.;float l=length(n);if(l>4.5&&l<5.5){float a=sin(w.x*.33+W*2.)*.6+sin(w.z*.41+W*1.7+w.x*.11)*.4;w.y+=a*O;sch=smoothstep(.45,.95,a)*min(O*5.,1.);}wp=w.xyz;nn=mat3(M)*n;col=c;gl_Position=V*w;d=gl_Position.w;}'));
   gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,[
    '#ifdef GL_FRAGMENT_PRECISION_HIGH','precision highp float;','#else','precision mediump float;','#endif',
-   'varying vec3 col,nn,wp;varying float d,sch;uniform float L,T,A,Q;uniform vec3 P,F;uniform vec3 E;uniform sampler2D R;',
+   'varying vec3 col,nn,wp;varying float d,sch;uniform float L,T,A,Q;uniform vec3 P,F;uniform vec3 E;uniform sampler2D R,Ins;',
    'float rum(vec2 q){return texture2D(R,q/128.).r;}',
    'void main(){',
    ' if(L<.5){gl_FragColor=vec4(Q<.5?col:Q<1.5?col*vec3(1.15,.72,.52)+vec3(.12,.03,0.):col*vec3(.10,.13,.26),A);return;}',
@@ -858,6 +942,7 @@ function initGL(){
    '  if(m==9.&&rum(floor(uv/2.6)*7.3)>.55)o=vec3(1.,.82,.45);}',
    ' if(m==5.)o=mix(o,Q>1.5?vec3(.35,.45,.6):vec3(.95,.98,1.),sch*.75);',
    ' if(m==8.+2.)o=col;',
+   ' if(m==12.){o=texture2D(Ins,col.xy).rgb;if(Q>.5&&Q<1.5)o*=vec3(1.05,.9,.8);}',
    ' gl_FragColor=vec4(mix(o,neb,clamp((d-110.)/200.,0.,1.)),A);',
    '}'].join('\n')));
   gl.linkProgram(prog); gl.useProgram(prog);
@@ -868,6 +953,8 @@ function initGL(){
   var rn=new Uint8Array(128*128*4);for(var q=0;q<rn.length;q+=4){rn[q]=rn[q+1]=rn[q+2]=Math.random()*256;rn[q+3]=255;}
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,128,128,0,gl.RGBA,gl.UNSIGNED_BYTE,rn);gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,disegnaInsegne());gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.uniform1i(gl.getUniformLocation(prog,'Ins'),1);gl.activeTexture(gl.TEXTURE0);
   ombra=maglia(costruisciOmbra()); cielo=maglia(costruisciCielo());
   gl.enable(gl.DEPTH_TEST);
   return pronta=true;
@@ -1065,6 +1152,7 @@ function passo(dt){
   if(veri.every(function(a){return a.arrivo;})||tempo>240)fineGara();
 }
 function classifica(){return piloti.slice().sort(function(a,b){return a.arrivo&&b.arrivo?a.arrivo-b.arrivo:a.arrivo?-1:b.arrivo?1:b.s-a.s;});}
+function negozioVicino(s){var o=negozi.filter(function(o){return o.s-s>-8&&o.s-s<60;})[0];return o?'Stai passando: '+NEGOZI[o.i][0]:'';}
 function zona(s){var q=s/LUNG;return PISTE[pista].zone[q<.12?0:q<.45?1:q<.68?2:q<.87?3:4];}
 
 function qui0(a){var q=punto(a.s);return {p:add(q.p,mul(q.r,a.x)),f:q.f};}
@@ -1118,7 +1206,7 @@ function disegna(){
       h.querySelector('.pos').textContent=(cl.indexOf(a)+1)+'°/15';
       h.querySelector('.km').textContent=Math.round(a.v*3.6)+' km/h';
       h.querySelector('.fps').textContent=fps?fps+' fps':'';
-      h.querySelector('.zona').textContent=a.arrivo?'ARRIVATO!':a.fuori?'FUORI STRADA!':a.scia?'SCIA! Superalo':zona(a.s);
+      h.querySelector('.zona').textContent=a.arrivo?'ARRIVATO!':a.fuori?'FUORI STRADA!':a.scia?'SCIA! Superalo':negozioVicino(a.s)||zona(a.s);
       h.querySelector('.tb i').style.width=a.turbo*100+'%';
       h.querySelector('.pr i').style.width=Math.min(100,a.s/LUNG*100)+'%';
       minimappa(h.querySelector('canvas'),a);
