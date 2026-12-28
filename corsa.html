@@ -19,6 +19,7 @@ button{cursor:pointer}
 .col .zona{position:absolute;top:8vh;width:100%;text-align:center;font-size:2.8vh;color:#ffe27a}
 .col .basso{position:absolute;bottom:3vh;left:8%;right:8%;font-size:2.4vh}
 .col .mappa{position:absolute;right:.6vw;top:13vh;height:30vh;width:16vh;opacity:.9}
+.col .fps{position:absolute;left:1vw;top:8vh;font-size:2vh;opacity:.7}
 .barra{height:2vh;background:#0008;border-radius:2vh;overflow:hidden;margin-top:.6vh}
 .barra i{display:block;height:100%;background:#29d3ff}
 .barra.via i{background:#f5c542}
@@ -141,9 +142,9 @@ function rgb(h){var n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)
 /* ---------- PERCORSO ---------- */
 var PASSO=2, LARGO=7, camp=[], giri=[], LUNG=0, pista=0;
 var PISTE=[
- {nome:'Porto Torres',desc:'Dal Satellite (via Piemonte) alla Torre Aragonese · 4 giri della morte',
+ {nome:'Porto Torres',desc:'Dal Satellite (via Piemonte) alla Torre Aragonese · curve, rotonde e discese',
   punti:[[0,60],[0,0],[0,-170],[60,-300],[60,-520],[-40,-660],[-40,-880],[50,-1010],[50,-1280],[-20,-1400],[-60,-1560],[30,-1720],[50,-1900],[-30,-2070],[-30,-2260],[40,-2420],[10,-2560],[90,-2630],[170,-2640],[240,-2640]],
-  loop:[200,540,720,1100],rot:[.28,.5,.7,.92],terra:'#b4b191',case_:['#f4d8b0','#e9a178','#f7ede2','#d8825a','#f2cc8f','#a8c6d8','#e8b4bc','#ffffff','#c9d5a5'],palme:.14,
+  loop:[],rot:[.28,.5,.7,.92],terra:'#b4b191',case_:['#f4d8b0','#e9a178','#f7ede2','#d8825a','#f2cc8f','#a8c6d8','#e8b4bc','#ffffff','#c9d5a5'],palme:.14,
   zone:['Via Piemonte - Il Satellite','Le vie di Porto Torres','Zona San Gavino','Verso il porto','Torre Aragonese in vista!']}
 ];
 /* la costa: dove finisce la strada */
@@ -813,7 +814,7 @@ function costruisciCielo(){var v=[],alto=[.25,.56,.88],basso=[.75,.89,.98];
   q(-1,0,basso,basso);q(0,1,basso,alto);return v;}
 
 /* ---------- WEBGL ---------- */
-var rotonde=[], gl, prog, loc={}, ombra, cielo, scala=1, mondo, pronta=false, pistaFatta=-1;
+var fps=0, rotonde=[], gl, prog, loc={}, ombra, cielo, scala=1, mondo, pronta=false, pistaFatta=-1;
 function caricaPista(){
   if(pistaFatta===pista)return;
   if(mondo)mondo.concat(ombreMondo).forEach(function(m){gl.deleteBuffer(m.b);});
@@ -821,7 +822,7 @@ function caricaPista(){
 }
 function initGL(){
   if(pronta)return true;
-  gl=$('gl').getContext('webgl',{antialias:true});
+  gl=$('gl').getContext('webgl',{antialias:false,powerPreference:'high-performance'});
   if(!gl)return false;
   function sh(t,src){var s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s;}
   prog=gl.createProgram();
@@ -857,7 +858,7 @@ function initGL(){
    '  if(m==9.&&rum(floor(uv/2.6)*7.3)>.55)o=vec3(1.,.82,.45);}',
    ' if(m==5.)o=mix(o,Q>1.5?vec3(.35,.45,.6):vec3(.95,.98,1.),sch*.75);',
    ' if(m==8.+2.)o=col;',
-   ' gl_FragColor=vec4(mix(o,neb,clamp((d-150.)/330.,0.,1.)),A);',
+   ' gl_FragColor=vec4(mix(o,neb,clamp((d-110.)/200.,0.,1.)),A);',
    '}'].join('\n')));
   gl.linkProgram(prog); gl.useProgram(prog);
   ['p','n','c'].forEach(function(a){loc[a]=gl.getAttribLocation(prog,a);gl.enableVertexAttribArray(loc[a]);});
@@ -904,14 +905,14 @@ var oggetti=[], modOgg={};
 function preparaOggetti(){
   oggetti=[]; seme=31;
   var liv=camp3?tappa:1;
-  var passo_=[80,48,27][liv], giro=[['turbo','acqua','turbo','cono','turbo','muro'],['turbo','muro','acqua','cono','turbo','muro'],['muro','cono','turbo','muro','cono','acqua','muro','cono','turbo']][liv];
+  var passo_=[85,55,33][liv], giro=[['turbo','acqua','turbo','cono','turbo','muro'],['turbo','muro','acqua','cono','turbo','muro'],['muro','cono','turbo','muro','cono','acqua','muro','cono','turbo']][liv];
   var quanti=Math.min(strisce.length,[4,9,strisce.length][liv]);
   var scelte=[];for(var i=0;i<quanti;i++)scelte.push(strisce[Math.floor(i*strisce.length/quanti)]);
   for(var s=140,n=0;s<LUNG-80;s+=passo_,n++){
     if(punto(s).loop||punto(s+14).loop||punto(s-14).loop)continue;
     if(scelte.some(function(q){return Math.abs(q-s)<16;}))continue;
     var t=giro[n%giro.length];
-    oggetti.push({tipo:t,s:s,x:(Math.floor(caso()*3)-1)*3.6,via:0,solido:t==='muro'||t==='cono',largo:t==='muro'?2.4:1.7});
+    oggetti.push({tipo:t,s:s,x:(Math.floor(caso()*3)-1)*3.6,via:0,solido:t==='muro',volo:0,largo:t==='muro'?2.4:1.7});
   }
   scelte.forEach(function(q,i){
     for(var j=0;j<(liv===2?2:1);j++)oggetti.push({tipo:'pedone',s:q+(j?1.2:-.6),x:0,via:0,solido:true,largo:1.25,n:(i*3+j*5)%12,vel:.16+caso()*.1,fase:caso()*2+j,verso:1});
@@ -941,7 +942,12 @@ function usaOggetti(a,prima,dt){
       a.x+=(o.x>3?-1:o.x<-3?1:a.x>=o.x?1:-1)*6*dt;
       return;
     }
-    if(Math.abs(a.s-o.s)>2||Math.abs(a.x-o.x)>2.2||tempo<o.via)return;
+    if(Math.abs(a.s-o.s)>2+a.v*(dt||.02)||Math.abs(a.x-o.x)>(o.tipo==='cono'?1.7:2.2)||tempo<o.via)return;
+    if(o.tipo==='cono'){
+      a.v*=.72;o.via=1e9;o.volo=tempo+.001;o.lato=a.x>o.x?-1:1;o.spinta=a.v;
+      if(tu){if(AC){fruscio(AC.currentTime,.15,700,.5);tono(190,AC.currentTime,.12,'triangle',.25);}if(a.umano.conn&&a.umano.conn.open)a.umano.conn.send({t:'urto'});}
+      return;
+    }
     if(o.tipo==='turbo'){a.turbo=1;a.vuoto=false;o.via=tempo+5;if(tu)bip(1200,.2);}
     else {a.v*=.86;o.via=tempo+.3;if(tu&&AC)fruscio(AC.currentTime,.35,2500,.35);}
   });
@@ -962,7 +968,7 @@ function posto(x,y,z,dx,dz){var l=Math.hypot(dx,dz)||1,c=dz/l,s=dx/l;return [c,0
 function disegnaGente(a){
   var T=performance.now()/1000, qui=punto(a.s).p, cam=function(n){return modGente[n][Math.floor(T*5+n)%4];};
   passanti.forEach(function(p){
-    if(Math.abs(p.a[1]-qui[2])>110||Math.abs(p.a[0]-qui[0])>110)return;
+    if(Math.abs(p.a[1]-qui[2])>65||Math.abs(p.a[0]-qui[0])>65)return;
     var dx=p.b[0]-p.a[0],dz=p.b[1]-p.a[1],len=Math.hypot(dx,dz)||1, u=(T*p.vel/len+p.n*.17)%2, v=u>1?2-u:u, verso=u>1?-1:1;
     var x=p.a[0]+dx*v,z=p.a[1]+dz*v;
     disegnaMaglia(cam(p.n),posto(x,quota(z)-.18,z,dx*verso,dz*verso));
@@ -989,7 +995,7 @@ function preparaGara(){
   var p=0,c=0;
   while(piloti.length<15){
     while(usati[p])p++; while(usate[c])c++;
-    piloti.push({nome:PERSONAGGI[p][0],p:p,c:c,base:41.5+Math.random()*3});
+    piloti.push({nome:PERSONAGGI[p][0],p:p,c:c,base:40.5+Math.random()*3});
     usati[p]=usate[c]=1;
   }
   /* griglia mescolata */
@@ -1014,12 +1020,16 @@ function passo(dt){
       /* gli avversari usano il turbo come i giocatori: finché è carico, poi aspettano */
       if(a.turbo>.9&&Math.random()<dt*.8)a.sprint=true; if(a.turbo<=0)a.sprint=false;
       turbo=a.sprint&&!a.vuoto; voluta=turbo?64:(a.base||43);
-      var davanti=oggetti.filter(function(o){return o.solido&&o.s-a.s>0&&o.s-a.s<55&&Math.abs(a.meta-o.x)<2.8;})[0];
+      var davanti=oggetti.filter(function(o){return (o.solido||o.tipo==='cono'&&!o.volo)&&o.s-a.s>0&&o.s-a.s<55&&Math.abs(a.meta-o.x)<2.8;})[0];
       if(davanti)a.meta=davanti.x>0?davanti.x-3.8:davanti.x+3.8;
       lat=Math.max(-9,Math.min(9,(a.meta-a.x)*3));
       if(oggetti.some(function(o){return o.tipo==='pedone'&&o.s-a.s>2&&o.s-a.s<22&&Math.abs(o.x-a.x)<3;}))voluta=9;
     }
     /* scia: stando dietro a qualcuno si va più forte e si riesce a superare */
+    if(!u||u.perso){
+      var capo=Math.max.apply(null,piloti.filter(function(b){return b.umano&&!b.arrivo;}).map(function(b){return b.s;}).concat(-1));
+      if(capo>=0&&voluta>10){var d=a.s-capo; if(d>25)voluta-=Math.min(9,(d-25)*.1); else if(d<-70)voluta+=Math.min(6,(-70-d)*.06);}
+    }
     a.scia=a.v>25&&piloti.some(function(b){return b!==a&&b.s-a.s>4&&b.s-a.s<28&&Math.abs(b.x-a.x)<2.6;});
     if(a.scia&&voluta)voluta+=6;
     if(!qui.loop&&voluta&&qui.f[1]<-.015)voluta+=Math.min(14,-qui.f[1]*120);
@@ -1030,7 +1040,7 @@ function passo(dt){
     a.v+=Math.max(-40*dt,Math.min((turbo?45:21)*dt,voluta-a.v));
     if(qui.loop&&a.v<30)a.v=30;
     /* forza in curva */
-    var d=punto(a.s+8), spinta=qui.loop?0:dot(sub(d.f,qui.f),qui.r)*a.v*.42;
+    var d=punto(a.s+8), spinta=qui.loop?0:dot(sub(d.f,qui.f),qui.r)*a.v*.34;
     a.vx=(a.vx||0)+(lat-(a.vx||0))*Math.min(1,16*dt);
     a.x+=(a.vx*Math.min(1,a.v/12)-(u&&!u.perso?spinta:0))*dt;
     /* si può uscire di strada: si rallenta; nei giri della morte e in via Piemonte ci sono le sponde */
@@ -1059,7 +1069,7 @@ function zona(s){var q=s/LUNG;return PISTE[pista].zone[q<.12?0:q<.45?1:q<.68?2:q
 
 function qui0(a){var q=punto(a.s);return {p:add(q.p,mul(q.r,a.x)),f:q.f};}
 function disegna(){
-  var cv=$('gl'), W=Math.round(Math.min(innerWidth,1600)*scala), H=Math.round(W*innerHeight/innerWidth);
+  var cv=$('gl'), W=Math.round(Math.min(innerWidth,1120)*scala), H=Math.round(W*innerHeight/innerWidth);
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
   var veri=piloti.filter(function(a){return a.umano;}), n=veri.length||1;
   veri.sort(function(a,b){return umani.indexOf(a.umano)-umani.indexOf(b.umano);});
@@ -1076,29 +1086,38 @@ function disegna(){
     var meta=add(add(avanti.p,mul(avanti.u,1.6)),mul(avanti.r,lx));
     gl.uniform3f(loc.E,occhio[0],occhio[1],occhio[2]);gl.uniform1f(loc.O,onda());gl.uniform1f(loc.W,(performance.now()/1000)%1000);gl.uniform1f(loc.T,(performance.now()/1000)%1000);
     gl.uniformMatrix4fv(loc.V,false,vista(occhio,meta,qui.u,(asp<.8?1.3:asp<1.2?1.15:.95)+(a.fov=(a.fov||0)*.9+(a.attivo?.014:0)),asp));
-    mondo.forEach(function(m){if(m.z===null||Math.abs(m.z-qui.p[2])<(scala<.85?290:430))disegnaMaglia(m,UNO);});
+    /* solo le fette vicine, e quasi nulla di quello che resta alle spalle */
+    var lontano=scala<.85?230:310;
+    mondo.forEach(function(m){if(m.z!==null){var dz=m.z-qui.p[2];if(Math.abs(dz)>lontano||(Math.abs(qui.f[2])>.6&&dz*qui.f[2]<-110))return;}disegnaMaglia(m,UNO);});
     /* ombre del paesaggio, trasparenti */
     gl.enable(gl.BLEND);gl.depthMask(false);gl.uniform1f(loc.L,0);gl.uniform1f(loc.A,ORA===2?.15:.32);
-    ombreMondo.forEach(function(m){if(m.z===null||Math.abs(m.z-qui.p[2])<230)disegnaMaglia(m,UNO);});
-    piloti.forEach(function(b,k){if(Math.abs(b.s-a.s)<110)disegnaMaglia(ombra,modelli[k]);});
+    ombreMondo.forEach(function(m){if(m.z===null||Math.abs(m.z-qui.p[2])<150)disegnaMaglia(m,UNO);});
+    piloti.forEach(function(b,k){if(Math.abs(b.s-a.s)<70)disegnaMaglia(ombra,modelli[k]);});
     gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(loc.L,1);gl.uniform1f(loc.A,1);
     oggetti.forEach(function(o){
-      if(o.tipo==='pedone'||tempo<o.via&&o.tipo!=='acqua'||Math.abs(o.s-a.s)>260)return;
+      if(o.tipo==='pedone'||Math.abs(o.s-a.s)>200||(o.volo?tempo-o.volo>1.3:tempo<o.via&&o.tipo!=='acqua'))return;
       var q=punto(o.s),p=add(q.p,mul(q.r,o.x)),g=o.tipo==='turbo'?performance.now()/300:0,c=Math.cos(g),n=Math.sin(g);
-      var X=add(mul(q.r,c),mul(q.f,n)),Z=add(mul(q.f,c),mul(q.r,-n));
-      disegnaMaglia(modOgg[o.tipo],[X[0],X[1],X[2],0,q.u[0],q.u[1],q.u[2],0,Z[0],Z[1],Z[2],0,p[0],p[1],p[2],1]);
+      var X=add(mul(q.r,c),mul(q.f,n)),Z=add(mul(q.f,c),mul(q.r,-n)),Y=q.u;
+      if(o.volo){
+        /* il cono vola in avanti e di lato, girando su se stesso */
+        var t=tempo-o.volo, r=t*11, cr=Math.cos(r), sr=Math.sin(r);
+        p=add(add(add(p,mul(q.f,o.spinta*.9*t)),mul(q.r,o.lato*9*t)),[0,11*t-9*t*t+.3,0]);
+        X=add(mul(q.r,cr),mul(q.u,sr));Y=add(mul(q.u,cr),mul(q.r,-sr));Z=q.f;
+      }
+      disegnaMaglia(modOgg[o.tipo],[X[0],X[1],X[2],0,Y[0],Y[1],Y[2],0,Z[0],Z[1],Z[2],0,p[0],p[1],p[2],1]);
     });
     disegnaGente(a);
     piloti.forEach(function(b,k){
-      if(Math.abs(b.s-a.s)>240)return;
+      if(Math.abs(b.s-a.s)>170)return;
       /* chi sta subito dietro coprirebbe la visuale */
       if(b!==a&&a.s-b.s>3&&a.s-b.s<14&&Math.abs(a.x-b.x)<3.6)return;
-      disegnaMaglia(Math.abs(b.s-a.s)<(scala<1?15:50)?b.mesh:b.lontano,modelli[k]);
+      disegnaMaglia(Math.abs(b.s-a.s)<(scala<1?10:28)?b.mesh:b.lontano,modelli[k]);
     });
     var h=$('hud').children[i];
     if(h&&performance.now()-(a.hudT||0)>120){a.hudT=performance.now();
       h.querySelector('.pos').textContent=(cl.indexOf(a)+1)+'°/15';
       h.querySelector('.km').textContent=Math.round(a.v*3.6)+' km/h';
+      h.querySelector('.fps').textContent=fps?fps+' fps':'';
       h.querySelector('.zona').textContent=a.arrivo?'ARRIVATO!':a.fuori?'FUORI STRADA!':a.scia?'SCIA! Superalo':zona(a.s);
       h.querySelector('.tb i').style.width=a.turbo*100+'%';
       h.querySelector('.pr i').style.width=Math.min(100,a.s/LUNG*100)+'%';
@@ -1129,7 +1148,7 @@ function ciclo(t){
   var dt=Math.max(0,Math.min(.1,(t-ultimo)/1000||0)); ultimo=t;
   /* se la TV va a scatti, abbassa la risoluzione */
   somma+=dt; fotogrammi++;
-  if(fotogrammi>=90){if(somma/fotogrammi>.042&&scala>.55)scala-=.15; somma=0; fotogrammi=0;}
+  if(fotogrammi>=45){var media=somma/fotogrammi;fps=Math.round(1/media);if(media>.028&&scala>.5)scala=Math.max(.5,scala-.12); somma=0; fotogrammi=0;}
   if(prova&&umani[0]){var u=umani[0];u.sterzo=(tasti.ArrowRight?1:0)-(tasti.ArrowLeft?1:0);u.turbo=!!tasti[' '];u.freno=!!tasti.ArrowDown;}
   for(var p=Math.ceil(dt/.02),j=0;j<p;j++)passo(dt/p);
   if(fase==='conto'||fase==='gara'){suonoTorre();aggiornaMotori();disegna();informa(t);requestAnimationFrame(ciclo);}
@@ -1145,7 +1164,7 @@ function parti(){
   if(!initGL()){$('velo').innerHTML='<h1>Questo browser non supporta il 3D (WebGL)</h1>';return;}
   caricaPista(); tempo=0; preparaGente(); preparaGara(); fase='conto';
   $('gl').className=''; $('hud').className='';
-  $('hud').innerHTML=umani.map(function(u){return '<div class="col"><div class="alto"><span class="pos"></span><span class="nome"></span><span class="km"></span></div><div class="zona"></div><canvas class="mappa" width="160" height="300"></canvas><div class="basso">TURBO<div class="barra tb"><i></i></div><div class="barra via pr"><i></i></div></div></div>';}).join('');
+  $('hud').innerHTML=umani.map(function(u){return '<div class="col"><div class="alto"><span class="pos"></span><span class="nome"></span><span class="km"></span></div><div class="zona"></div><canvas class="mappa" width="160" height="300"></canvas><small class="fps"></small><div class="basso">TURBO<div class="barra tb"><i></i></div><div class="barra via pr"><i></i></div></div></div>';}).join('');
   umani.forEach(function(u,i){$('hud').children[i].querySelector('.nome').textContent=u.nome;});
   tutti({t:'via'});
   var n=3, velo=$('velo'); velo.className='chiaro'; velo.textContent=n;
