@@ -1189,7 +1189,7 @@ function preparaOggetti(){
     if(punto(s).loop||punto(s+14).loop||punto(s-14).loop)continue;
     if(scelte.some(function(q){return Math.abs(q-s)<16;}))continue;
     var t=giro[n%giro.length];
-    oggetti.push({tipo:t,s:s,x:(Math.floor(caso()*3)-1)*3.6,via:0,solido:t==='muro',volo:0,largo:t==='muro'?2.4:1.7});
+    oggetti.push({tipo:t,s:s,x:(Math.floor(caso()*3)-1)*3.6,via:0,solido:false,volo:0,largo:t==='muro'?2.4:1.7});
   }
   scelte.forEach(function(q,i){
     for(var j=0;j<(liv===2?2:1);j++)oggetti.push({tipo:'pedone',s:q+(j?1.2:-.6),x:0,via:0,solido:true,largo:1.25,n:(i*3+j*5)%12,vel:.16+caso()*.1,fase:caso()*2+j,verso:1});
@@ -1219,9 +1219,10 @@ function usaOggetti(a,prima,dt){
       a.x+=(o.x>3?-1:o.x<-3?1:a.x>=o.x?1:-1)*6*dt;
       return;
     }
-    if(Math.abs(a.s-o.s)>2+a.v*(dt||.02)||Math.abs(a.x-o.x)>(o.tipo==='cono'?1.7:2.2)||tempo<o.via)return;
-    if(o.tipo==='cono'){
-      a.v*=.72;o.via=1e9;o.volo=tempo+.001;o.lato=a.x>o.x?-1:1;o.spinta=a.v;
+    if(Math.abs(a.s-o.s)>2+a.v*(dt||.02)||Math.abs(a.x-o.x)>(o.tipo==='cono'?1.7:o.tipo==='muro'?2.4:2.2)||tempo<o.via)return;
+    /* cono e barriera rallentano e poi volano via; la barriera pesa di più */
+    if(o.tipo==='cono'||o.tipo==='muro'){
+      a.v*=o.tipo==='muro'?.5:.72;o.via=1e9;o.volo=tempo+.001;o.lato=a.x>o.x?-1:1;o.spinta=a.v;
       if(tu){if(AC){fruscio(AC.currentTime,.15,700,.5);tono(190,AC.currentTime,.12,'triangle',.25);}if(a.umano.conn&&a.umano.conn.open)a.umano.conn.send({t:'urto'});}
       return;
     }
@@ -1342,7 +1343,7 @@ function passo(dt){
       /* gli avversari usano il turbo come i giocatori: finché è carico, poi aspettano */
       if(a.turbo>.9&&Math.random()<dt*.8)a.sprint=true; if(a.turbo<=0)a.sprint=false;
       turbo=a.sprint&&!a.vuoto; voluta=turbo?64:(a.base||43);
-      var davanti=oggetti.filter(function(o){return (o.solido||o.tipo==='cono'&&!o.volo)&&o.s-a.s>0&&o.s-a.s<55&&Math.abs(a.meta-o.x)<2.8;})[0];
+      var davanti=oggetti.filter(function(o){return (o.solido||(o.tipo==='cono'||o.tipo==='muro')&&!o.volo)&&o.s-a.s>0&&o.s-a.s<55&&Math.abs(a.meta-o.x)<2.8;})[0];
       if(davanti)a.meta=davanti.x>0?davanti.x-3.8:davanti.x+3.8;
       lat=Math.max(-9,Math.min(9,(a.meta-a.x)*3));
       if(oggetti.some(function(o){return o.tipo==='pedone'&&o.s-a.s>2&&o.s-a.s<22&&Math.abs(o.x-a.x)<3;}))voluta=9;
