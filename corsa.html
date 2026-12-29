@@ -764,7 +764,7 @@ function persona(v,x,y,z,rot,n,posa,semplice,bimbo){
   if(cammina)su=.11-Math.min(gambe[0].cav[1],gambe[1].cav[1]);
   function P(a,b,c){return [x+a*co+c*si,y+b+su,z-a*si+c*co];}
   function W(q){return P(q[0],q[1],q[2]);}
-  var pelle=rgb(PELLI[n%4]), capelli=rgb(CAPELLI[n%6]), maglia_=rgb(MAGLIE[n%12]), pant=rgb(['#2c3550','#4a4f5c','#6b5842','#1f3d5c'][n%4]), scarpe=rgb(['#1e1c1c','#f2f2f2','#7a4a2a','#c8303a'][(n+(n>>2))%4]);
+  var pelle=rgb(PELLI[n%4]), capelli=rgb(CAPELLI[bimbo&&n%6===4?1:n%6]), maglia_=rgb(MAGLIE[n%12]), pant=rgb(['#2c3550','#4a4f5c','#6b5842','#1f3d5c'][n%4]), scarpe=rgb(['#1e1c1c','#f2f2f2','#7a4a2a','#c8303a'][(n+(n>>2))%4]);
   var G=semplice?5:8, T=semplice?7:14;
   var stile=donna?[3,4,5,6,7,2][(n>>1)%6]:[0,1,2,0,1,0][(n>>1)%6];
   if(!donna&&(n%6===4)&&stile===2)stile=0;
