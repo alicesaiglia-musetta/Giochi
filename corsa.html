@@ -960,16 +960,30 @@ function initGL(){
   return pronta=true;
 }
 function maglia(v){var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);return {b:b,n:v.length/9};}
-/* divide il mondo in fette: si disegnano solo quelle vicine, così la TV fatica meno */
+/* divide il mondo in quadrati: si disegnano solo quelli inquadrati, così la TV fatica meno */
 function aFette(v){
   var f={};
   for(var i=0;i<v.length;i+=27){
     var xs=[v[i],v[i+9],v[i+18]], zs=[v[i+2],v[i+11],v[i+20]];
     var grande=Math.max.apply(null,xs)-Math.min.apply(null,xs)>100||Math.max.apply(null,zs)-Math.min.apply(null,zs)>100;
-    var k=grande?'fondo':Math.floor(zs[0]/140);
+    var k=grande?'fondo':Math.floor(xs[0]/70)+'_'+Math.floor(zs[0]/70);
     var a=f[k]||(f[k]=[]); for(var j=0;j<27;j++)a.push(v[i+j]);
   }
-  return Object.keys(f).map(function(k){var m=maglia(f[k]);m.z=k==='fondo'?null:(+k+.5)*140;return m;});
+  return Object.keys(f).map(function(k){
+    var d=f[k], m=maglia(d), c=[1e9,1e9,1e9,-1e9,-1e9,-1e9];
+    for(var i=0;i<d.length;i+=9)for(var j=0;j<3;j++){if(d[i+j]<c[j])c[j]=d[i+j];if(d[i+j]>c[j+3])c[j+3]=d[i+j];}
+    m.c=k==='fondo'?null:c; return m;});
+}
+/* il quadrato è abbastanza vicino e dentro l'inquadratura? */
+function siVede(c,M,p,lontano){
+  if(!c)return true;
+  var dx=Math.max(c[0]-p[0],0,p[0]-c[3]), dz=Math.max(c[2]-p[2],0,p[2]-c[5]);
+  if(dx*dx+dz*dz>lontano*lontano)return false;
+  for(var i=0;i<5;i++){
+    var r=i>>1, g=i%2?-1:1, A=M[3]+g*M[r], B=M[7]+g*M[4+r], C=M[11]+g*M[8+r], D=M[15]+g*M[12+r];
+    if(A*c[A>0?3:0]+B*c[B>0?4:1]+C*c[C>0?5:2]+D<0)return false;
+  }
+  return true;
 }
 function disegnaMaglia(m,M){
   gl.bindBuffer(gl.ARRAY_BUFFER,m.b);
@@ -1173,13 +1187,13 @@ function disegna(){
     var occhio=add(add(a.s<10?add(qui.p,mul(qui.f,-10)):dietro.p,mul(dietro.u,4.8)),mul(dietro.r,lx));
     var meta=add(add(avanti.p,mul(avanti.u,1.6)),mul(avanti.r,lx));
     gl.uniform3f(loc.E,occhio[0],occhio[1],occhio[2]);gl.uniform1f(loc.O,onda());gl.uniform1f(loc.W,(performance.now()/1000)%1000);gl.uniform1f(loc.T,(performance.now()/1000)%1000);
-    gl.uniformMatrix4fv(loc.V,false,vista(occhio,meta,qui.u,(asp<.8?1.3:asp<1.2?1.15:.95)+(a.fov=(a.fov||0)*.9+(a.attivo?.014:0)),asp));
-    /* solo le fette vicine, e quasi nulla di quello che resta alle spalle */
-    var lontano=scala<.85?230:310;
-    mondo.forEach(function(m){if(m.z!==null){var dz=m.z-qui.p[2];if(Math.abs(dz)>lontano||(Math.abs(qui.f[2])>.6&&dz*qui.f[2]<-110))return;}disegnaMaglia(m,UNO);});
+    var VV=vista(occhio,meta,qui.u,(asp<.8?1.3:asp<1.2?1.15:.95)+(a.fov=(a.fov||0)*.9+(a.attivo?.014:0)),asp);gl.uniformMatrix4fv(loc.V,false,VV);
+    /* solo ciò che è vicino e inquadrato */
+    var lontano=scala<.85?220:270;
+    mondo.forEach(function(m){if(siVede(m.c,VV,occhio,lontano))disegnaMaglia(m,UNO);});
     /* ombre del paesaggio, trasparenti */
     gl.enable(gl.BLEND);gl.depthMask(false);gl.uniform1f(loc.L,0);gl.uniform1f(loc.A,ORA===2?.15:.32);
-    ombreMondo.forEach(function(m){if(m.z===null||Math.abs(m.z-qui.p[2])<150)disegnaMaglia(m,UNO);});
+    ombreMondo.forEach(function(m){if(siVede(m.c,VV,occhio,130))disegnaMaglia(m,UNO);});
     piloti.forEach(function(b,k){if(Math.abs(b.s-a.s)<70)disegnaMaglia(ombra,modelli[k]);});
     gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(loc.L,1);gl.uniform1f(loc.A,1);
     oggetti.forEach(function(o){
@@ -1236,7 +1250,7 @@ function ciclo(t){
   var dt=Math.max(0,Math.min(.1,(t-ultimo)/1000||0)); ultimo=t;
   /* se la TV va a scatti, abbassa la risoluzione */
   somma+=dt; fotogrammi++;
-  if(fotogrammi>=45){var media=somma/fotogrammi;fps=Math.round(1/media);if(media>.028&&scala>.5)scala=Math.max(.5,scala-.12); somma=0; fotogrammi=0;}
+  if(fotogrammi>=45){var media=somma/fotogrammi;fps=Math.round(1/media);if(media>.0195&&scala>.56)scala=Math.max(.56,scala-(media>.026?.12:.07)); somma=0; fotogrammi=0;}
   if(prova&&umani[0]){var u=umani[0];u.sterzo=(tasti.ArrowRight?1:0)-(tasti.ArrowLeft?1:0);u.turbo=!!tasti[' '];u.freno=!!tasti.ArrowDown;}
   for(var p=Math.ceil(dt/.02),j=0;j<p;j++)passo(dt/p);
   if(fase==='conto'||fase==='gara'){suonoTorre();aggiornaMotori();disegna();informa(t);requestAnimationFrame(ciclo);}
