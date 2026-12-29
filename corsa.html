@@ -1026,7 +1026,15 @@ function edificio(v,x,z,w,piani,rot,n,col,fila,palazzo){
       MAT=0;G(.03,1.5,1.7,bianco);MAT=9;G(.09,1.2,1.4,vetro);});}
   MAT=0;
 }
+var isolati={}, palazzi=[];
+/* ogni edificio in due versioni: completa (da vicino) e semplice (da lontano) */
+function casa(x,z,w,piani,rot,n,col,fila,palazzo,zq){
+  var q=quota(zq===undefined?z:zq), k=Math.floor(x/70)+'_'+Math.floor(z/70), I=isolati[k]||(isolati[k]=[[],[]]);
+  function fai(d,f){var i=d.length;edificio(d,x,z,w,piani,rot,n,col,f,palazzo);for(i+=1;i<d.length;i+=9)d[i]+=q;}
+  fai(I[0],fila); var om=OMBRE.length,pm=porte.length; fai(I[1],2); OMBRE.length=om; porte.length=pm;
+}
 function costruisciMondo(){
+  isolati={};
   var v=[], i, T=PISTE[pista];
   var fine=T.punti[T.punti.length-1][0];
   fissi=[]; porte=[];
@@ -1070,7 +1078,7 @@ function costruisciMondo(){
         if(tipo<T.palme){rigido(v,z,function(){if(fila)albero(v,x,z,1,false);else palma(x,z);});return;}
         var rot=Math.atan2(c.f[0],c.f[2]), n=[-c.r[0]*l,-c.r[2]*l];
         var palazzo=tipo>.62||fila===2;
-        rigido(v,z,function(){edificio(v,x,z,w,palazzo?piani+2+(fila===2?1:0):piani,rot,n,col,fila,palazzo);});
+        casa(x,z,w,palazzo?piani+2+(fila===2?1:0):piani,rot,n,col,fila,palazzo);
       });
     });
   }
@@ -1079,21 +1087,21 @@ function costruisciMondo(){
     var c=camp[i];(i<150?[44,66,92]:[92]).forEach(function(dist,j){
       var d=dist+caso()*12, x=c.p[0]+c.r[0]*l*d, z=c.p[2]+c.r[2]*l*d, w=9+caso()*4, piani=3+Math.floor(caso()*3), col=colori[Math.floor(caso()*colori.length)];
       if(!libero(x,z,dist<60?30:36)||vicinoBasilica(x,z,66)||z<FZ+4||inAcqua(x,z)||inAcqua(x-8,z)||inAcqua(x+8,z)||nelParcheggio(x,z,9)||inParco(x,z,9))return;
-      rigido(v,z,function(){edificio(v,x,z,w,piani,Math.atan2(c.f[0],c.f[2]),[-c.r[0]*l,-c.r[2]*l],col,2,j>0||piani>3);});
+      casa(x,z,w,piani,Math.atan2(c.f[0],c.f[2]),[-c.r[0]*l,-c.r[2]*l],col,2,j>0||piani>3);
     });
   });}
   /* dietro il cortile della basilica */
   if(basilica_)(function(o){var n=o.n,t=[n[1],-n[0]];
     [[-54,-36,6],[-68,-30,7]].forEach(function(riga,j){for(var a=riga[1];a<=-riga[1];a+=12){
       var x=o.x+t[0]*a+n[0]*riga[0], z=o.z+t[1]*a+n[1]*riga[0], col=colori[Math.floor(caso()*colori.length)];
-      if(libero(x,z,13)&&!inAcqua(x,z))rigido(v,o.z,function(){edificio(v,x,z,10,2+j+Math.floor(caso()*2),Math.atan2(t[0],t[1]),n,col,j?2:1,j>0);});
+      if(libero(x,z,13)&&!inAcqua(x,z))casa(x,z,10,2+j+Math.floor(caso()*2),Math.atan2(t[0],t[1]),n,col,j?2:1,j>0,o.z);
     }});
   })(basilica_);
   /* quartieri in lontananza */
   for(i=30;i<camp.length-120;i+=16){[-1,1].forEach(function(l){
     var c=camp[i], d=100+caso()*60, x=c.p[0]+c.r[0]*l*d, z=c.p[2]+c.r[2]*l*d, piani=3+Math.floor(caso()*4), col=colori[Math.floor(caso()*colori.length)];
     if(z<COSTA+20||!libero(x,z,70))return;
-    rigido(v,z,function(){edificio(v,x,z,13,piani,0,[0,1],col,2,true);});
+    casa(x,z,13,piani,0,[0,1],col,2,true);
   });}
   /* lampioni, cespugli e pubblico */
   for(i=8;i<camp.length-6;i+=6){
@@ -1133,6 +1141,16 @@ function costruisciMondo(){
   for(i=0;i<alt.length;i++)v[i*9+1]+=alt[i];
   for(i=0;i<OMBRE.length;i+=9)OMBRE[i+1]+=quota(OMBRE[i+2]);
   return v;
+}
+/* l'auto vista da lontano: poche forme, così la TV fatica molto meno */
+function autoLontana(c,p){
+  var v=[], col=rgb(AUTO[c][1]), P=PERSONAGGI[p], nero=[.07,.07,.08];
+  MAT=6; guscio(v,[[-2,.85,.45,1.05],[-1.5,1.05,.35,1.2],[.9,1.02,.35,1.05],[2.1,.6,.45,.8]],col,8);
+  box(v,[0,1.32,-2],[2,.12,.45],col); MAT=0;
+  [-1.08,1.08].forEach(function(x){[-1.35,1.35].forEach(function(z){sfera(v,[x,.45,z],.22,.45,.45,nero,3,8);});});
+  box(v,[0,1.45,-.4],[.7,.65,.4],rgb(P[3]));
+  sfera(v,[0,2.1,-.36],.26,.3,.27,rgb(P[1]),3,7); sfera(v,[0,2.27,-.42],.28,.18,.29,rgb(P[2]),3,7);
+  MAT=0; return v;
 }
 function costruisciAuto(c,p,fine_){
   var v=[], col=rgb(AUTO[c][1]), forma=AUTO[c][2], P=PERSONAGGI[p], nero=[.07,.07,.08], cromo=[.75,.77,.8];
@@ -1213,7 +1231,7 @@ var fps=0, rotonde=[], gl, prog, loc={}, ombra, cielo, scala=1, mondo, pronta=fa
 function caricaPista(){
   if(pistaFatta===pista)return;
   if(mondo)mondo.concat(ombreMondo).forEach(function(m){gl.deleteBuffer(m.b);});
-  costruisciPista(); OMBRE=[]; mondo=aFette(costruisciMondo()); ombreMondo=aFette(OMBRE); pistaFatta=pista;
+  costruisciPista(); OMBRE=[]; mondo=aFette(costruisciMondo()); palazzi=Object.keys(isolati).map(function(k){return isolati[k].map(function(d){var m=maglia(d);m.c=scatola(d);return m;});}); isolati={}; ombreMondo=aFette(OMBRE); pistaFatta=pista;
 }
 function initGL(){
   if(pronta)return true;
@@ -1259,7 +1277,7 @@ function initGL(){
    ' if(m==5.)o=mix(o,Q>1.5?vec3(.35,.45,.6):vec3(.95,.98,1.),sch*.75);',
    ' if(m==8.+2.)o=col;',
    ' if(m==12.){o=texture2D(Ins,col.xy).rgb;if(Q>.5&&Q<1.5)o*=vec3(1.05,.9,.8);}',
-   ' gl_FragColor=vec4(mix(o,neb,clamp((d-110.)/200.,0.,1.)),A);',
+   ' gl_FragColor=vec4(mix(o,neb,clamp((d-90.)/140.,0.,1.)),A);',
    '}'].join('\n')));
   gl.linkProgram(prog); gl.useProgram(prog);
   ['p','n','c'].forEach(function(a){loc[a]=gl.getAttribLocation(prog,a);gl.enableVertexAttribArray(loc[a]);});
@@ -1285,10 +1303,12 @@ function aFette(v){
     var k=grande?'fondo':Math.floor(xs[0]/70)+'_'+Math.floor(zs[0]/70);
     var a=f[k]||(f[k]=[]); for(var j=0;j<27;j++)a.push(v[i+j]);
   }
-  return Object.keys(f).map(function(k){
-    var d=f[k], m=maglia(d), c=[1e9,1e9,1e9,-1e9,-1e9,-1e9];
-    for(var i=0;i<d.length;i+=9)for(var j=0;j<3;j++){if(d[i+j]<c[j])c[j]=d[i+j];if(d[i+j]>c[j+3])c[j+3]=d[i+j];}
-    m.c=k==='fondo'?null:c; return m;});
+  return Object.keys(f).map(function(k){var m=maglia(f[k]); m.c=k==='fondo'?null:scatola(f[k]); return m;});
+}
+function scatola(d){
+  var c=[1e9,1e9,1e9,-1e9,-1e9,-1e9];
+  for(var i=0;i<d.length;i+=9)for(var j=0;j<3;j++){if(d[i+j]<c[j])c[j]=d[i+j];if(d[i+j]>c[j+3])c[j+3]=d[i+j];}
+  return c;
 }
 /* il quadrato è abbastanza vicino e dentro l'inquadratura? */
 function siVede(c,M,p,lontano){
@@ -1427,7 +1447,7 @@ function disegnaBimbi(a,T){
 }
 function disegnaGente(a){
   var T=performance.now()/1000, qui=punto(a.s).p;
-  function cam(n,x,z,f){var vicino=Math.hypot(x-qui[0],z-qui[2])<(scala<.85?18:30);
+  function cam(n,x,z,f){var vicino=Math.hypot(x-qui[0],z-qui[2])<(scala<.85?14:22);
     return vicino?modGente[n][Math.floor(f*8)%8]:modLontani[n][Math.floor(f*4)%4];}
   passanti.forEach(function(p){
     if(Math.abs(p.a[1]-qui[2])>65||Math.abs(p.a[0]-qui[0])>65)return;
@@ -1452,19 +1472,19 @@ function muoviPedoni(){
 }
 var camp3=false, tappa=0, punti={}, tv=false, umani=[], piloti=[], fase='sala', via=0, tempo=0, ultimo=0, tasti={}, prova=false, autopilota=false;
 function preparaGara(){
-  piloti.forEach(function(a){gl.deleteBuffer(a.mesh.b);gl.deleteBuffer(a.lontano.b);});
+  piloti.forEach(function(a){gl.deleteBuffer(a.mesh.b);gl.deleteBuffer(a.lontano.b);gl.deleteBuffer(a.minima.b);});
   var usati={}, usate={};
   piloti=umani.map(function(u){usati[u.p]=usate[u.c]=1;return {nome:u.nome,p:u.p,c:u.c,umano:u};});
   var p=0,c=0;
   while(piloti.length<15){
     while(usati[p])p++; while(usate[c])c++;
-    piloti.push({nome:PERSONAGGI[p][0],p:p,c:c,base:40.5+Math.random()*3});
+    piloti.push({nome:PERSONAGGI[p][0],p:p,c:c});
     usati[p]=usate[c]=1;
   }
   /* griglia mescolata */
   piloti.map(function(a){return [Math.random(),a];}).sort(function(x,y){return x[0]-y[0];}).forEach(function(q,i){
     var a=q[1]; a.s=4+Math.floor(i/3)*6; a.x=(i%3-1)*4; a.v=0; a.turbo=1; a.meta=a.x; a.t=0; a.arrivo=0;
-    a.mesh=maglia(costruisciAuto(a.c,a.p,true)); a.lontano=maglia(costruisciAuto(a.c,a.p,false));
+    a.mesh=maglia(costruisciAuto(a.c,a.p,true)); a.lontano=maglia(costruisciAuto(a.c,a.p,false)); a.minima=maglia(autoLontana(a.c,a.p));
   });
   umani.forEach(function(u){u.sterzo=0;u.turbo=false;u.freno=false;});
   preparaOggetti(); suonoFatto=false;
@@ -1480,21 +1500,15 @@ function passo(dt){
       if(u.freno&&!qui.loop)voluta=0;
     }else{
       a.t-=dt; if(a.t<0){a.t=1+Math.random()*2.5;a.meta=(Math.random()-.5)*10;}
-      /* gli avversari usano il turbo come i giocatori: finché è carico, poi aspettano */
-      if(a.turbo>.9&&Math.random()<dt*.8)a.sprint=true; if(a.turbo<=0)a.sprint=false;
-      turbo=a.sprint&&!a.vuoto; voluta=turbo?64:(a.base||43);
+      /* stessa velocità per tutti: gli avversari usano il turbo solo quando lo usa un giocatore che li ha raggiunti */
+      turbo=a.turbo>0&&!a.vuoto&&piloti.some(function(b){return b.umano&&!b.arrivo&&b.attivo&&b.s>a.s-8;});
+      voluta=turbo?64:43;
       var davanti=oggetti.filter(function(o){return (o.solido||(o.tipo==='cono'||o.tipo==='muro')&&!o.volo)&&o.s-a.s>0&&o.s-a.s<55&&Math.abs(a.meta-o.x)<2.8;})[0];
       if(davanti)a.meta=davanti.x>0?davanti.x-3.8:davanti.x+3.8;
       lat=Math.max(-9,Math.min(9,(a.meta-a.x)*3));
       if(oggetti.some(function(o){return o.tipo==='pedone'&&o.s-a.s>2&&o.s-a.s<22&&Math.abs(o.x-a.x)<3;}))voluta=9;
     }
-    /* scia: stando dietro a qualcuno si va più forte e si riesce a superare */
-    if(!u||u.perso){
-      var capo=Math.max.apply(null,piloti.filter(function(b){return b.umano&&!b.arrivo;}).map(function(b){return b.s;}).concat(-1));
-      if(capo>=0&&voluta>10){var d=a.s-capo; if(d>25)voluta-=Math.min(9,(d-25)*.1); else if(d<-70)voluta+=Math.min(6,(-70-d)*.06);}
-    }
-    a.scia=a.v>25&&piloti.some(function(b){return b!==a&&b.s-a.s>4&&b.s-a.s<28&&Math.abs(b.x-a.x)<2.6;});
-    if(a.scia&&voluta)voluta+=6;
+    a.scia=false;
     if(!qui.loop&&voluta&&qui.f[1]<-.015)voluta+=Math.min(14,-qui.f[1]*120);
     /* turbo: circa 3 secondi, poi 8 per ricaricarsi */
     a.turbo=Math.max(0,Math.min(1,a.turbo+(turbo?-dt/3:dt/8)));
@@ -1522,7 +1536,7 @@ function passo(dt){
     if(a.arrivo||b.arrivo||Math.abs(ds)>3.8||Math.abs(dx)>2.3)continue;
     var sp=(dx>=0?1:-1)*(2.3-Math.abs(dx))*Math.min(1,7*dt); a.x+=sp; b.x-=sp;
     if(a.umano||b.umano)urto(a,b,t2());
-    var dietro=ds<0?a:b; if(tempo>2&&Math.abs(dx)<1.5)dietro.v*=1-.35*dt;
+    
   }
   var veri=piloti.filter(function(a){return a.umano;});
   if(veri.every(function(a){return a.arrivo;})||tempo>240)fineGara();
@@ -1534,7 +1548,7 @@ function zona(s){var q=s/LUNG;return PISTE[pista].zone[q<.12?0:q<.45?1:q<.68?2:q
 
 function qui0(a){var q=punto(a.s);return {p:add(q.p,mul(q.r,a.x)),f:q.f};}
 function disegna(){
-  var cv=$('gl'), W=Math.round(Math.min(innerWidth,1120)*scala), H=Math.round(W*innerHeight/innerWidth);
+  var cv=$('gl'), W=Math.round(Math.min(innerWidth,1024)*scala), H=Math.round(W*innerHeight/innerWidth);
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
   var veri=piloti.filter(function(a){return a.umano;}), n=veri.length||1;
   veri.sort(function(a,b){return umani.indexOf(a.umano)-umani.indexOf(b.umano);});
@@ -1552,11 +1566,14 @@ function disegna(){
     gl.uniform3f(loc.E,occhio[0],occhio[1],occhio[2]);gl.uniform1f(loc.O,onda());gl.uniform1f(loc.W,(performance.now()/1000)%1000);gl.uniform1f(loc.T,(performance.now()/1000)%1000);
     var VV=vista(occhio,meta,qui.u,(asp<.8?1.3:asp<1.2?1.15:.95)+(a.fov=(a.fov||0)*.9+(a.attivo?.014:0)),asp);gl.uniformMatrix4fv(loc.V,false,VV);
     /* solo ciò che è vicino e inquadrato */
-    var lontano=scala<.85?220:270;
+    var lontano=scala<.85?190:230, vicino=scala<.85?55:80;
     mondo.forEach(function(m){if(siVede(m.c,VV,occhio,lontano))disegnaMaglia(m,UNO);});
+    palazzi.forEach(function(q){var c=q[0].c;if(!siVede(c,VV,occhio,lontano))return;
+      var dx=Math.max(c[0]-occhio[0],0,occhio[0]-c[3]), dz=Math.max(c[2]-occhio[2],0,occhio[2]-c[5]);
+      disegnaMaglia(dx*dx+dz*dz<vicino*vicino?q[0]:q[1],UNO);});
     /* ombre del paesaggio, trasparenti */
     gl.enable(gl.BLEND);gl.depthMask(false);gl.uniform1f(loc.L,0);gl.uniform1f(loc.A,ORA===2?.18:.4);
-    ombreMondo.forEach(function(m){if(siVede(m.c,VV,occhio,scala<.85?150:200))disegnaMaglia(m,UNO);});
+    ombreMondo.forEach(function(m){if(siVede(m.c,VV,occhio,scala<.85?100:150))disegnaMaglia(m,UNO);});
     piloti.forEach(function(b,k){if(Math.abs(b.s-a.s)<70)disegnaMaglia(ombra,modelli[k]);});
     gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(loc.L,1);gl.uniform1f(loc.A,1);
     oggetti.forEach(function(o){
@@ -1576,7 +1593,7 @@ function disegna(){
       if(Math.abs(b.s-a.s)>170)return;
       /* chi sta subito dietro coprirebbe la visuale */
       if(b!==a&&a.s-b.s>3&&a.s-b.s<14&&Math.abs(a.x-b.x)<3.6)return;
-      disegnaMaglia(Math.abs(b.s-a.s)<(scala<1?10:28)?b.mesh:b.lontano,modelli[k]);
+      var ds=Math.abs(b.s-a.s);disegnaMaglia(ds<(scala<1?8:16)?b.mesh:ds<(scala<1?20:34)?b.lontano:b.minima,modelli[k]);
     });
     var h=$('hud').children[i];
     if(h&&performance.now()-(a.hudT||0)>120){a.hudT=performance.now();
