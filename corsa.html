@@ -448,8 +448,8 @@ function costruisciPista(){
 }
 function punto(s){
   var x=Math.max(0,Math.min(camp.length-1.001,s/PASSO)), i=Math.floor(x), t=x-i, a=camp[i], b=camp[i+1];
-  function m(k){return add(a[k],mul(sub(b[k],a[k]),t));}
-  return {p:m('p'),f:norm(m('f')),u:norm(m('u')),r:norm(m('r')),loop:a.loop};
+  function m(k,uno){var p=a[k],q=b[k],x0=p[0]+(q[0]-p[0])*t,x1=p[1]+(q[1]-p[1])*t,x2=p[2]+(q[2]-p[2])*t,l=uno?Math.sqrt(x0*x0+x1*x1+x2*x2)||1:1;return [x0/l,x1/l,x2/l];}
+  return {p:m('p'),f:m('f',1),u:m('u',1),r:m('r',1),loop:a.loop};
 }
 
 /* ---------- MODELLI 3D ---------- */
@@ -1506,7 +1506,18 @@ function passo(dt){
       turbo=!!a.tb; voluta=turbo?64:43;
       var davanti=oggetti.filter(function(o){return (o.solido||(o.tipo==='cono'||o.tipo==='muro')&&!o.volo)&&o.s-a.s>0&&o.s-a.s<55&&Math.abs(a.meta-o.x)<2.8;})[0];
       if(davanti)a.meta=davanti.x>0?davanti.x-3.8:davanti.x+3.8;
-      lat=Math.max(-9,Math.min(9,(a.meta-a.x)*3));
+      piloti.forEach(function(b){
+        if(b===a||b.arrivo)return;
+        var avanti=b.s-a.s, lato=a.x-b.x;
+        /* qualcuno davanti sulla stessa fila: si passa di fianco */
+        if(avanti>0&&avanti<13&&Math.abs(b.x-a.meta)<3.3){a.meta=b.x+(b.x>5?-3.6:b.x<-5?3.6:lato>=0?3.6:-3.6);a.t=Math.max(a.t,.8);}
+        /* un giocatore più veloce che arriva da dietro: si lascia passare */
+        else if(b.umano&&avanti<0&&avanti>-18&&Math.abs(lato)<3.3&&b.v>a.v+2){a.meta=b.x+(b.x>5?-3.8:b.x<-5?3.8:lato>=0?3.8:-3.8);a.t=Math.max(a.t,.8);}
+        /* affiancati: niente sterzate addosso */
+        else if(Math.abs(avanti)<5.5&&Math.abs(a.meta-b.x)<3.1&&Math.abs(lato)<4.5)a.meta=b.x+(lato>=0?3.2:-3.2);
+      });
+      a.meta=Math.max(-9,Math.min(9,a.meta));
+      lat=Math.max(-7,Math.min(7,(a.meta-a.x)*2.2));
       if(oggetti.some(function(o){return o.tipo==='pedone'&&o.s-a.s>2&&o.s-a.s<22&&Math.abs(o.x-a.x)<3;}))voluta=9;
     }
     a.scia=false;
@@ -1531,16 +1542,33 @@ function passo(dt){
     usaOggetti(a,prima,dt);
     if(a.s>=LUNG)a.arrivo=tempo;
   });
-  /* urti */
-  for(var i=0;i<15;i++)for(var j=i+1;j<15;j++){
-    var a=piloti[i],b=piloti[j],ds=a.s-b.s,dx=a.x-b.x;
-    if(a.arrivo||b.arrivo||Math.abs(ds)>3.8||Math.abs(dx)>2.3)continue;
-    var sp=(dx>=0?1:-1)*(2.3-Math.abs(dx))*Math.min(1,7*dt); a.x+=sp; b.x-=sp;
-    if(a.umano||b.umano)urto(a,b,t2());
-    
-  }
+  urtiSolidi();
   var veri=piloti.filter(function(a){return a.umano;});
   if(veri.every(function(a){return a.arrivo;})||tempo>240)fineGara();
+}
+var LARGA=2.75, LUNGA=4.5;
+function urtiSolidi(){
+  for(var giro=0;giro<4;giro++)for(var i=0;i<15;i++)for(var j=i+1;j<15;j++){
+    var a=piloti[i],b=piloti[j];
+    if(a.arrivo||b.arrivo)continue;
+    var ds=a.s-b.s,dx=a.x-b.x, sx=LARGA-Math.abs(dx), ss=LUNGA-Math.abs(ds);
+    if(sx<=.001||ss<=.001)continue;
+    if(a.umano||b.umano)urto(a,b,t2());
+    /* quanto si sposta ciascuno: tra un giocatore e un avversario cede l'avversario */
+    var qa=a.umano&&!b.umano?0:!a.umano&&b.umano?1:.5;
+    var davanti=ds>=0?a:b, dietro=ds>=0?b:a;
+    if(sx/LARGA<ss/LUNGA){
+      var verso=dx>0?1:dx<0?-1:(i%2?1:-1);
+      var xa=a.x+verso*sx*qa, xb=b.x-verso*sx*(1-qa);
+      /* se uno è già contro il bordo, si sposta l'altro */
+      if(Math.abs(xa)>11.4){xb-=xa-Math.sign(xa)*11.4;xa=Math.sign(xa)*11.4;}
+      if(Math.abs(xb)>11.4){xa-=xb-Math.sign(xb)*11.4;xb=Math.sign(xb)*11.4;}
+      a.x=xa;b.x=xb; if(a.vx*verso<0)a.vx=0; if(b.vx*verso>0)b.vx=0;
+    }else{
+      /* tamponamento: chi è dietro resta dietro, senza entrare in quello davanti */
+      dietro.s=davanti.s-LUNGA; if(dietro.v>davanti.v)dietro.v=davanti.v;
+    }
+  }
 }
 function classifica(){return piloti.slice().sort(function(a,b){return a.arrivo&&b.arrivo?a.arrivo-b.arrivo:a.arrivo?-1:b.arrivo?1:b.s-a.s;});}
 function negozioVicino(s){if(basilica_&&basilica_.s-s>-20&&basilica_.s-s<130)return 'Stai passando: Basilica di San Gavino';
@@ -1592,9 +1620,11 @@ function disegna(){
     disegnaGente(a);
     piloti.forEach(function(b,k){
       if(Math.abs(b.s-a.s)>170)return;
-      /* chi sta subito dietro coprirebbe la visuale */
-      if(b!==a&&a.s-b.s>3&&a.s-b.s<14&&Math.abs(a.x-b.x)<3.6)return;
-      var ds=Math.abs(b.s-a.s);disegnaMaglia(ds<(scala<.65?10:24)?b.mesh:ds<(scala<.65?24:55)?b.lontano:b.minima,modelli[k]);
+      /* chi sta subito dietro coprirebbe la visuale: si vede in trasparenza, sfumando */
+      var ind=a.s-b.s, vela=b===a?0:Math.max(0,Math.min(1,(ind-4.5)/2.5,(15-ind)/2.5,(4.6-Math.abs(a.x-b.x))/1.2));
+      var ds=Math.abs(b.s-a.s), m=ds<(scala<.65?10:24)?b.mesh:ds<(scala<.65?24:55)?b.lontano:b.minima;
+      if(vela>0){gl.enable(gl.BLEND);gl.depthMask(false);gl.uniform1f(loc.A,1-.72*vela);disegnaMaglia(m,modelli[k]);gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(loc.A,1);}
+      else disegnaMaglia(m,modelli[k]);
     });
     var h=$('hud').children[i];
     if(h&&performance.now()-(a.hudT||0)>120){a.hudT=performance.now();
