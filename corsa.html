@@ -97,13 +97,20 @@ tr.vero td{background:#f5c542;color:#111;font-weight:bold}
 #piedi{padding:4px 10px!important}
 #volantino,#aiuto{display:none}
 #aiuto:not(:empty){display:block;opacity:.8}
-#piedi.tilt #croce button[data-x]{display:none}
+#leva{width:168px;height:168px;margin:4px auto;border-radius:50%;background:#1d3050;border:4px solid #ffffff44;display:flex;align-items:center;justify-content:center;touch-action:none}
+#leva i{display:block;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f5c542 55%,#b8860b);box-shadow:0 6px 12px #000a;pointer-events:none}
+#piedi #croce{display:none}
+#piedi.auto #leva{display:none}
+#piedi.parla #leva{display:none}
+#piedi.auto #croce button[data-x]{display:none}
+#piedi.auto.parla #croce{display:none}
 #piedi.auto #modi{display:none}
 #piedi.auto.tilt #volantino{display:block;width:74px;height:74px;margin:2px auto}
-#piedi.auto #croce{grid-template-areas:'giu sx dx su';grid-template-columns:38vw 74px 74px 38vw;grid-auto-rows:34vh}
-#piedi.auto.tilt #croce{grid-template-areas:'giu su';grid-template-columns:1fr 1fr}
+#piedi.auto #croce{display:grid;grid-template-areas:'giu su';grid-template-columns:1fr 1fr;grid-auto-rows:34vh}
+#piedi.auto:not(.tilt) #croce{grid-template-areas:'giu sx dx su';grid-template-columns:36vw 1fr 1fr 36vw}
+#piedi.auto:not(.tilt) #croce button[data-x]{display:block}
 #piedi.auto #croce button[data-y]{font-size:26px!important}
-#piedi.auto #croce button[data-y="1"]{background:#1f8f4e}
+#piedi.auto #croce button[data-y="1"]{background:#0a7ea4}
 #piedi.auto #croce button[data-y="-1"]{background:#b02a2a}
 #piedi.auto #azioni{display:inline-block}
 #piedi.auto #bAuto,#piedi.auto #bEsci{display:inline-block}
@@ -2099,7 +2106,7 @@ function messaggio(c,m){
   if(m.t==='parti')parti();
   var c=camminatori.filter(function(x){return x.umano===u;})[0];
   if(fase==='passeggio'&&c){
-    if(m.t==='piedi')u.piedi={x:Math.max(-1,Math.min(1,+m.x||0)),y:Math.sign(+m.y||0),corri:!!m.c};
+    if(m.t==='piedi')u.piedi={x:Math.max(-1,Math.min(1,+m.x||0)),y:Math.max(-1,Math.min(1,+m.y||0)),corri:!!m.c};
     if(m.t==='parla')premiAzione(c);
     if(m.t==='auto')saliScendi(c);
     if(m.t==='scelta')rispondi(c,m.i|0);
@@ -2229,8 +2236,8 @@ function dalTV(m){
   if(m.t==='sala'){clearInterval(timerInvio);chiudiPiedi();sceltaTelefono();}
   if(m.t==='cammina')guidaPiedi();
   if(m.t==='stato'&&$('bParla')){$('bParla').disabled=!m.azione||m.azione==='ASPETTA...';$('bParla').textContent=m.azione||'PARLA';
-    $('bParla').className='oro'+(m.guida?' hide':'');$('bAuto').textContent=m.guida?'Parcheggia e scendi':'🚗 Sali in macchina';$('bCorri').textContent=m.guida?'VELOCE':'CORRI';
-    inAuto=!!m.guida;var k=$('croce').children;k[0].textContent=inAuto?'ACCELERA':'▲';k[3].textContent=inAuto?'FRENA':'▼';vestiPiedi();}
+    $('bParla').className='oro'+(m.guida?' hide':'');$('bCorri').className=m.guida?'hide':'';$('bAuto').textContent=m.guida?'Parcheggia e scendi':'🚗 Sali in macchina';$('bCorri').textContent=m.guida?'VELOCE':'CORRI';
+    inAuto=!!m.guida;var k=$('croce').children;k[0].textContent='VELOCE';k[3].textContent='FRENA';passi.x=passi.y=0;vestiPiedi();}
   if(m.t==='dialogo')dialogoTelefono(m);
   if(m.t==='urto'&&navigator.vibrate)navigator.vibrate(120);
   if(m.t==='via'){comandi.b=comandi.f=false;comandi.tocco=0;guida();}
@@ -2336,24 +2343,29 @@ function premiAzione(c){
 function saliScendi(c){
   var A=c.auto;
   if(c.guida){
-    if(Math.abs(A.v)>2)return;
-    A.v=0;c.guida=false;c.s=A.s;var lato=A.x>0?1:-1;c.x=Math.max(-12,Math.min(12,A.x+lato*2.1));c.h=A.h;c.v=0;
+    /* se è in movimento prima frena da sola, poi si scende */
+    if(Math.abs(A.v)>.5){c.ferma=true;return;}
+    c.ferma=false;A.v=0;c.guida=false;c.s=A.s;var lato=A.x>0?1:-1;c.x=Math.max(-12,Math.min(12,A.x+lato*2.1));c.h=A.h;c.v=0;
   }else{
     if(c.parla){c.parla=null;dici(c,{t:'dialogo',nome:null});}
-    c.pesca=null;c.guida=true;A.v=0;c.s=A.s;c.x=A.x;c.h=A.h;c.v=0;c.vicino=null;
+    c.pesca=null;c.guida=true;c.ferma=false;c.sosta=0;A.v=0;c.s=A.s;c.x=A.x;c.h=A.h;c.v=0;c.vicino=null;
   }
 }
 /* si guida piano o veloce come si vuole: nessuna gara, nessun avversario */
 function guidaAuto(c,i,dt){
-  var A=c.auto, cima=i.corri?30:14, v=A.v;
-  if(i.y>0)v=v<0?Math.min(0,v+30*dt):Math.min(cima,v+11*dt);
-  else if(i.y<0)v=v>0?Math.max(0,v-28*dt):Math.max(-5,v-7*dt);
-  else v=v>0?Math.max(0,v-6*dt):Math.min(0,v+6*dt);
+  var A=c.auto, v=A.v, freno=c.ferma||i.y<0, cima=i.y>0?30:12;
+  if(freno){
+    if(v>0)v=Math.max(0,v-24*dt);
+    else{c.sosta=(c.sosta||0)+dt;
+      /* tenendo premuto da fermi si va in retromarcia */
+      if(!c.ferma&&c.sosta>.8)v=Math.max(-4,v-6*dt);}
+  }else{c.sosta=0;v=v<0?Math.min(0,v+24*dt):Math.min(cima,v+(i.y>0?11:6)*dt);}
   if(v>cima)v=Math.max(cima,v-12*dt);
   A.h+=(i.x||0)*1.7*dt*Math.max(-1,Math.min(1,v/7));
   A.s=Math.max(3,Math.min(LUNG+20,A.s+Math.cos(A.h)*v*dt));
   A.x=Math.max(-8.6,Math.min(8.6,A.x+Math.sin(A.h)*v*dt)); A.v=v;
   c.s=A.s;c.x=A.x;c.h=A.h;c.v=v;
+  if(c.ferma&&Math.abs(v)<.5)saliScendi(c);
 }
 function dici(c,m){var u=c.umano;if(u&&u.conn&&u.conn.open)u.conn.send(m);}
 function avviaPasseggio(){
@@ -2482,9 +2494,20 @@ function chiudiPiedi(){clearInterval(timerPiedi);var p=$('piedi');if(p)p.parentN
 function guidaPiedi(){
   chiudiPiedi(); document.body.className=''; $('pad').className='hide'; $('guida').className='hide';
   var d=document.createElement('div');d.id='piedi';
-  d.innerHTML='<div id="modi"><button id="mPulsanti">Pulsanti</button><button id="mInclina">Inclina</button></div><div id="dico"></div><div id="luoghi"></div><svg id="volantino" viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="#5a5d66" stroke-width="12"/><path d="M10 50H90M50 50V90" stroke="#b9bec9" stroke-width="9"/><rect x="47" y="2" width="6" height="12" fill="#f5c542"/></svg><small id="aiuto"></small><div id="croce"><button data-y="1" style="grid-area:su">▲</button><button data-x="-1" style="grid-area:sx">◀</button><button data-x="1" style="grid-area:dx">▶</button><button data-y="-1" style="grid-area:giu">▼</button></div><div id="azioni"><button id="bParla" class="oro" disabled>PARLA</button><button id="bCorri">CORRI</button></div><button id="bAuto">🚗 Sali in macchina</button><button id="bEsci">Esci dalla passeggiata</button>';
+  d.innerHTML='<div id="modi"><button id="mPulsanti">Pulsanti</button><button id="mInclina">Inclina</button></div><div id="dico"></div><div id="luoghi"></div><svg id="volantino" viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="#5a5d66" stroke-width="12"/><path d="M10 50H90M50 50V90" stroke="#b9bec9" stroke-width="9"/><rect x="47" y="2" width="6" height="12" fill="#f5c542"/></svg><small id="aiuto"></small><div id="leva"><i></i></div><div id="croce"><button data-y="1" style="grid-area:su">▲</button><button data-x="-1" style="grid-area:sx">◀</button><button data-x="1" style="grid-area:dx">▶</button><button data-y="-1" style="grid-area:giu">▼</button></div><div id="azioni"><button id="bParla" class="oro" disabled>PARLA</button><button id="bCorri">CORRI</button></div><button id="bAuto">🚗 Sali in macchina</button><button id="bEsci">Esci dalla passeggiata</button>';
   document.body.appendChild(d);
   passi={x:0,y:0,corri:false}; inAuto=false;
+  var leva=$('leva'), pomo=leva.firstChild, dito=null;
+  function muovi(e){
+    var r=leva.getBoundingClientRect(), R=r.width/2, dx=(e.clientX-r.left-R)/(R*.7), dy=(e.clientY-r.top-R)/(R*.7), l=Math.hypot(dx,dy);
+    if(l>1){dx/=l;dy/=l;}
+    pomo.style.transform='translate('+dx*R*.62+'px,'+dy*R*.62+'px)';
+    passi.x=Math.abs(dx)<.22?0:+dx.toFixed(2); passi.y=Math.abs(dy)<.18?0:+(-dy).toFixed(2); mandaPiedi();
+  }
+  function lascia(e){if(e.pointerId!==dito)return;dito=null;pomo.style.transform='';passi.x=0;passi.y=0;mandaPiedi();}
+  leva.addEventListener('pointerdown',function(e){e.preventDefault();dito=e.pointerId;if(leva.setPointerCapture)leva.setPointerCapture(dito);muovi(e);});
+  leva.addEventListener('pointermove',function(e){if(e.pointerId===dito)muovi(e);});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){leva.addEventListener(n,lascia);});
   $('mPulsanti').onclick=function(){modoPiedi='pulsanti';vestiPiedi();};
   $('mInclina').onclick=function(){modoPiedi='inclina';chiediSensore();vestiPiedi();};
   vestiPiedi();
