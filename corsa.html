@@ -87,11 +87,27 @@ tr.vero td{background:#f5c542;color:#111;font-weight:bold}
 #hud .fumetto i{font-size:2.4vh;color:#666}
 #piedi{position:fixed;left:0;top:0;width:100%;height:100%;overflow:auto;padding:10px;text-align:center;background:#0b1524;color:#fff;touch-action:none}
 #piedi button{font-size:18px;font-weight:bold;touch-action:none;margin:4px}
-#croce{display:grid;grid-template-areas:'. su .' 'sx . dx' '. giu .';grid-template-columns:repeat(3,92px);grid-auto-rows:60px;justify-content:center}
+#croce{display:grid;grid-template-areas:'. su .' 'sx . dx' '. giu .';grid-template-columns:repeat(3,92px);grid-auto-rows:50px;justify-content:center}
 #croce button{font-size:30px!important}
 #azioni button{font-size:24px!important;padding:10px 30px}
 #bAuto{background:#0a7ea4;padding:8px 24px}
 #bParla:disabled{opacity:.35}
+#modi button{padding:4px 26px}
+#piedi #luoghi button{padding:3px 10px}
+#piedi{padding:4px 10px!important}
+#volantino,#aiuto{display:none}
+#aiuto:not(:empty){display:block;opacity:.8}
+#piedi.tilt #croce button[data-x]{display:none}
+#piedi.auto #modi{display:none}
+#piedi.auto.tilt #volantino{display:block;width:74px;height:74px;margin:2px auto}
+#piedi.auto #croce{grid-template-areas:'giu sx dx su';grid-template-columns:38vw 74px 74px 38vw;grid-auto-rows:34vh}
+#piedi.auto.tilt #croce{grid-template-areas:'giu su';grid-template-columns:1fr 1fr}
+#piedi.auto #croce button[data-y]{font-size:26px!important}
+#piedi.auto #croce button[data-y="1"]{background:#1f8f4e}
+#piedi.auto #croce button[data-y="-1"]{background:#b02a2a}
+#piedi.auto #azioni{display:inline-block}
+#piedi.auto #bAuto,#piedi.auto #bEsci{display:inline-block}
+#piedi.parla #modi,#piedi.parla #volantino,#piedi.parla #aiuto{display:none!important}
 #dico p{font-size:19px;margin:8px 0}
 #dico button{display:block;width:100%;padding:12px;touch-action:manipulation}
 #piedi.parla #croce,#piedi.parla #azioni,#piedi.parla #luoghi{display:none}
@@ -895,7 +911,8 @@ function volto(v,P,o){
   }
 }
 /* posa: fermo, appoggio, esulta, oppure il momento del passo (0..1). semplice=vista da lontano, bimbo=più piccolo */
-function persona(v,x,y,z,rot,n,posa,semplice,bimbo){
+/* chi = numero del personaggio scelto: a piedi ha viso, capelli e vestiti di quando guida */
+function persona(v,x,y,z,rot,n,posa,semplice,bimbo,chi){
   if(posa==='passo1')posa=.12; else if(posa==='passo2')posa=.62;
   var co=Math.cos(rot),si=Math.sin(rot), donna=n%2===1, gonna=donna&&n%3>0, inizio=v.length;
   var cammina=typeof posa==='number', fi=cammina?posa*Math.PI*2:0, su=0, gambe=[];
@@ -911,10 +928,14 @@ function persona(v,x,y,z,rot,n,posa,semplice,bimbo){
   function W(q){return P(q[0],q[1],q[2]);}
   var pelle=rgb(PELLI[n%4]), capelli=rgb(CAPELLI[bimbo&&n%6===4?1:n%6]), maglia_=rgb(MAGLIE[n%12]), pant=rgb(['#2c3550','#4a4f5c','#6b5842','#1f3d5c'][n%4]), scarpe=rgb(['#1e1c1c','#f2f2f2','#7a4a2a','#c8303a'][(n+(n>>2))%4]);
   var G=semplice?5:8, T=semplice?7:14;
+  var IO=chi===undefined?null:PERSONAGGI[chi];
   var stile=donna?[3,4,5,6,7,2][(n>>1)%6]:[0,1,2,0,1,0][(n>>1)%6];
   if(!donna&&(n%6===4)&&stile===2)stile=0;
+  if(IO){donna=!!IO[4];gonna=false;n=chi;pelle=rgb(IO[1]);capelli=rgb(IO[2]);maglia_=rgb(IO[3]);pant=[.16,.2,.32];scarpe=rgb('#1e1c1c');
+    stile=donna?[4,3,6,5,7][chi%5]:[0,1,2,0][chi%4];}
   /* accessori */
   var zaino=n%6===0||(bimbo&&n%2===0), borsa=donna&&n%4===3, occhiali=n%5===2, scuri=n%7===4, berretto=!donna&&n%6===4, paglia=donna&&n%12===9, sciarpa=n%8===6, busta=n%9===8, collana=donna&&!sciarpa;
+  if(IO){zaino=borsa=occhiali=scuri=paglia=sciarpa=busta=collana=false;berretto=!donna&&chi%4===1;}
   MAT=0;
   gambe.forEach(function(g){
     var k=g.k, gamba=gonna?pelle:pant, anca=W(g.anca), gin=W(g.gin), cav=W(g.cav);
@@ -987,7 +1008,8 @@ function persona(v,x,y,z,rot,n,posa,semplice,bimbo){
   /* collo e testa */
   tubo(v,P(0,1.57,0),P(0,1.73,.008),.06,.053,pelle,G);
   var testa=v.length;
-  volto(v,P,{pelle:pelle,capelli:capelli,donna:donna,stile:stile,n:n,semplice:semplice,rot:rot,cappello:paglia});
+  volto(v,P,{pelle:pelle,capelli:capelli,donna:donna,stile:stile,n:n,semplice:semplice,rot:rot,cappello:paglia||!!(IO&&berretto)});
+  if(IO&&!donna&&chi%4===3)sfera(v,P(0,1.785,.1),.07,.05,.045,capelli,4,7);
   if((occhiali||scuri)&&!semplice){var oc=scuri?[.08,.08,.1]:[.3,.2,.15];
     [-1,1].forEach(function(k){
       for(var e=0;e<8;e++){var a=e*.785,b=a+.785;tubo(v,P(k*.05+Math.cos(a)*.031,1.847+Math.sin(a)*.025,.156),P(k*.05+Math.cos(b)*.031,1.847+Math.sin(b)*.025,.156),.0045,.0045,oc,3);}
@@ -995,7 +1017,7 @@ function persona(v,x,y,z,rot,n,posa,semplice,bimbo){
       tubo(v,P(k*.08,1.855,.154),P(k*.128,1.85,.0),.005,.005,oc,3);
     });
     tubo(v,P(-.02,1.855,.158),P(.02,1.855,.158),.004,.004,oc,3);}
-  if(berretto){var bc=rgb(['#1d6fb8','#c8202f','#2e6f3f'][n%3]);sfera(v,P(0,1.945,-.012),.142,.085,.152,bc,semplice?3:5,semplice?7:12);box(v,P(0,1.945,.15),[.15,.018,.11],bc,rot);}
+  if(berretto){var bc=IO?maglia_:rgb(['#1d6fb8','#c8202f','#2e6f3f'][n%3]);sfera(v,P(0,1.945,-.012),.142,.085,.152,bc,semplice?3:5,semplice?7:12);box(v,P(0,1.945,.15),[.15,.018,.11],bc,rot);}
   if(paglia){sfera(v,P(0,1.95,-.02),.265,.018,.265,rgb('#e3c57a'),3,semplice?8:16);sfera(v,P(0,1.985,-.025),.14,.095,.15,rgb('#e3c57a'),4,semplice?7:12);sfera(v,P(0,1.968,-.025),.145,.022,.155,rgb('#c8202f'),2,semplice?7:12);}
   if(bimbo){
     var t=P(0,1.7,0);
@@ -2077,7 +2099,7 @@ function messaggio(c,m){
   if(m.t==='parti')parti();
   var c=camminatori.filter(function(x){return x.umano===u;})[0];
   if(fase==='passeggio'&&c){
-    if(m.t==='piedi')u.piedi={x:Math.sign(+m.x||0),y:Math.sign(+m.y||0),corri:!!m.c};
+    if(m.t==='piedi')u.piedi={x:Math.max(-1,Math.min(1,+m.x||0)),y:Math.sign(+m.y||0),corri:!!m.c};
     if(m.t==='parla')premiAzione(c);
     if(m.t==='auto')saliScendi(c);
     if(m.t==='scelta')rispondi(c,m.i|0);
@@ -2158,8 +2180,9 @@ function sceltaTelefono(){
 function chiediSensore(){
   var D=window.DeviceOrientationEvent;
   function ascolta(){window.addEventListener('deviceorientation',inclina);}
-  if(D&&D.requestPermission)D.requestPermission().then(function(r){if(r==='granted')ascolta();}).catch(function(){});
-  else ascolta();
+  /* si ascolta comunque: se il permesso manca non arriva nulla e restano le frecce */
+  if(D&&D.requestPermission)D.requestPermission().catch(function(){});
+  ascolta();
 }
 /* sterzo = quanto si ruota il telefono come un volante (positivo = destra) */
 function sterzoDa(beta,gamma,angolo){
@@ -2206,7 +2229,8 @@ function dalTV(m){
   if(m.t==='sala'){clearInterval(timerInvio);chiudiPiedi();sceltaTelefono();}
   if(m.t==='cammina')guidaPiedi();
   if(m.t==='stato'&&$('bParla')){$('bParla').disabled=!m.azione||m.azione==='ASPETTA...';$('bParla').textContent=m.azione||'PARLA';
-    $('bParla').className='oro'+(m.guida?' hide':'');$('bAuto').textContent=m.guida?'Parcheggia e scendi':'🚗 Sali in macchina';$('bCorri').textContent=m.guida?'VELOCE':'CORRI';}
+    $('bParla').className='oro'+(m.guida?' hide':'');$('bAuto').textContent=m.guida?'Parcheggia e scendi':'🚗 Sali in macchina';$('bCorri').textContent=m.guida?'VELOCE':'CORRI';
+    inAuto=!!m.guida;var k=$('croce').children;k[0].textContent=inAuto?'ACCELERA':'▲';k[3].textContent=inAuto?'FRENA':'▼';vestiPiedi();}
   if(m.t==='dialogo')dialogoTelefono(m);
   if(m.t==='urto'&&navigator.vibrate)navigator.vibrate(120);
   if(m.t==='via'){comandi.b=comandi.f=false;comandi.tocco=0;guida();}
@@ -2265,7 +2289,12 @@ function preparaPiedi(){
     var v=[],c=[1,.82,.15],a=[0,.26,0],b=[0,-.26,0],d=[[.17,0,0],[0,0,.17],[-.17,0,0],[0,0,-.17]];
     MAT=10;for(var i=0;i<4;i++){tri(v,a,d[i],d[(i+1)%4],c);tri(v,b,d[(i+1)%4],d[i],mul(c,.8));}MAT=0;modSegno=maglia(v);
   }
-  camminatori.concat(abitanti).forEach(function(q){
+  camminatori.forEach(function(c){
+    if(c.figura)c.figura.passi.concat(c.figura.fermo).forEach(function(m){gl.deleteBuffer(m.b);});
+    function io(po){var v=[];MAT=0;persona(v,0,0,0,0,c.umano.p,po,false,false,c.umano.p);return maglia(v);}
+    c.figura={passi:[0,1,2,3,4,5,6,7].map(function(i){return io(i/8);}),fermo:io('fermo')};
+  });
+  abitanti.forEach(function(q){
     var n=q.n; if(!modPiedi[n])modPiedi[n]={passi:[0,1,2,3,4,5,6,7].map(function(i){return fai(n,i/8);}),fermo:fai(n,'fermo')};
   });
 }
@@ -2274,7 +2303,7 @@ function preparaAuto(){
   camminatori.forEach(function(c,i){
     if(c.modello)gl.deleteBuffer(c.modello.b), gl.deleteBuffer(c.pieno.b);
     c.modello=maglia(costruisciAuto(c.umano.c,c.umano.p,true,true)); c.pieno=maglia(costruisciAuto(c.umano.c,c.umano.p,true));
-    c.auto={s:c.s+4+i*6,x:-6.5,h:0,v:0}; c.guida=false; c.pesca=null; c.pesci=0;
+    c.auto={s:c.s+5+i*7,x:-4.6,h:0,v:0}; c.guida=false; c.pesca=null; c.pesci=0;
   });
   if(!modCanna){var v=[];MAT=0;tubo(v,[.18,1.05,.25],[.18,2.35,1.7],.03,.012,[.35,.24,.12],5);tubo(v,[.18,2.35,1.7],[0,.05,4.6],.006,.006,[.95,.95,.95],3);modCanna=maglia(v);
     v=[];sfera(v,[0,.04,0],.11,.11,.11,[.9,.1,.08],5,8);sfera(v,[0,.14,0],.06,.06,.06,[1,1,1],4,6);modSugaro=maglia(v);}
@@ -2417,7 +2446,7 @@ function disegnaPiedi(){
       var A=p.auto, ra=punto(A.s), da=add(mul(ra.f,Math.cos(A.h)),mul(ra.r,Math.sin(A.h))), pa=add(ra.p,mul(ra.r,A.x));
       disegnaMaglia(p.guida?p.pieno:p.modello,posto(pa[0],pa[1],pa[2],da[0],da[2]));
       if(p.guida)return;
-      var r=punto(p.s), d=add(mul(r.f,Math.cos(p.h)),mul(r.r,Math.sin(p.h))), m=modPiedi[p.n];
+      var r=punto(p.s), d=add(mul(r.f,Math.cos(p.h)),mul(r.r,Math.sin(p.h))), m=p.figura;
       if(p.pesca){var M=posto(p.p[0],p.p[1],p.p[2],d[0],d[2]);disegnaMaglia(modCanna,M);
         disegnaMaglia(modSugaro,posto(p.p[0]+d[0]*4.6,p.p[1]+(p.pesca.stato==='abbocca'?-.12+Math.sin(T*22)*.08:Math.sin(T*2)*.03),p.p[2]+d[2]*4.6,0,1));}
       disegnaMaglia(Math.abs(p.v)>.3?m.passi[Math.floor(p.passo*8)%8]:m.fermo,posto(p.p[0],p.p[1],p.p[2],d[0],d[2]));
@@ -2434,16 +2463,33 @@ function disegnaPiedi(){
   });
 }
 /* telefono: croce direzionale e frasi da scegliere */
-var passi={x:0,y:0,corri:false}, timerPiedi=null;
+var passi={x:0,y:0,corri:false}, timerPiedi=null, modoPiedi='pulsanti', inAuto=false;
+/* in macchina si gira inclinando il telefono; a piedi si sceglie */
+function inclinato(){return sensore&&(inAuto||modoPiedi==='inclina');}
+function mandaPiedi(){
+  var x=passi.x||(inclinato()?comandi.s:0);
+  invia({t:'piedi',x:+x.toFixed(2),y:passi.y,c:passi.corri});
+  var t=$('volantino'); if(t)t.style.transform='rotate('+(x*80)+'deg)';
+}
+function vestiPiedi(){
+  var d=$('piedi'); if(!d)return;
+  var parla=d.className.indexOf('parla')>=0;
+  d.className=(parla?'parla ':'')+(inAuto?'auto ':'')+(inclinato()?'tilt':'');
+  $('mPulsanti').className=modoPiedi==='pulsanti'?'oro':'';$('mInclina').className=modoPiedi==='inclina'?'oro':'';
+  $('aiuto').textContent=inclinato()?(inAuto?'Inclina il telefono per sterzare':'Inclina il telefono per girare'):(inAuto||modoPiedi==='inclina'?'Il telefono non sente l\'inclinazione: usa le frecce':'');
+}
 function chiudiPiedi(){clearInterval(timerPiedi);var p=$('piedi');if(p)p.parentNode.removeChild(p);}
 function guidaPiedi(){
   chiudiPiedi(); document.body.className=''; $('pad').className='hide'; $('guida').className='hide';
   var d=document.createElement('div');d.id='piedi';
-  d.innerHTML='<div id="dico"></div><div id="luoghi"></div><div id="croce"><button data-y="1" style="grid-area:su">▲</button><button data-x="-1" style="grid-area:sx">◀</button><button data-x="1" style="grid-area:dx">▶</button><button data-y="-1" style="grid-area:giu">▼</button></div><div id="azioni"><button id="bParla" class="oro" disabled>PARLA</button><button id="bCorri">CORRI</button></div><button id="bAuto">🚗 Sali in macchina</button><button id="bEsci">Esci dalla passeggiata</button>';
+  d.innerHTML='<div id="modi"><button id="mPulsanti">Pulsanti</button><button id="mInclina">Inclina</button></div><div id="dico"></div><div id="luoghi"></div><svg id="volantino" viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="#5a5d66" stroke-width="12"/><path d="M10 50H90M50 50V90" stroke="#b9bec9" stroke-width="9"/><rect x="47" y="2" width="6" height="12" fill="#f5c542"/></svg><small id="aiuto"></small><div id="croce"><button data-y="1" style="grid-area:su">▲</button><button data-x="-1" style="grid-area:sx">◀</button><button data-x="1" style="grid-area:dx">▶</button><button data-y="-1" style="grid-area:giu">▼</button></div><div id="azioni"><button id="bParla" class="oro" disabled>PARLA</button><button id="bCorri">CORRI</button></div><button id="bAuto">🚗 Sali in macchina</button><button id="bEsci">Esci dalla passeggiata</button>';
   document.body.appendChild(d);
-  passi={x:0,y:0,corri:false};
-  function tieni(b,si,no){b.addEventListener('pointerdown',function(e){e.preventDefault();if(b.setPointerCapture)b.setPointerCapture(e.pointerId);si();invia({t:'piedi',x:passi.x,y:passi.y,c:passi.corri});});
-    ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){b.addEventListener(n,function(){no();invia({t:'piedi',x:passi.x,y:passi.y,c:passi.corri});});});
+  passi={x:0,y:0,corri:false}; inAuto=false;
+  $('mPulsanti').onclick=function(){modoPiedi='pulsanti';vestiPiedi();};
+  $('mInclina').onclick=function(){modoPiedi='inclina';chiediSensore();vestiPiedi();};
+  vestiPiedi();
+  function tieni(b,si,no){b.addEventListener('pointerdown',function(e){e.preventDefault();if(b.setPointerCapture)b.setPointerCapture(e.pointerId);si();mandaPiedi();});
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){b.addEventListener(n,function(){no();mandaPiedi();});});
     b.addEventListener('contextmenu',function(e){e.preventDefault();});}
   Array.prototype.forEach.call(d.querySelectorAll('#croce button'),function(b){var k=b.dataset.x?'x':'y',v=+b.dataset[k];tieni(b,function(){passi[k]=v;},function(){passi[k]=0;});});
   tieni($('bCorri'),function(){passi.corri=true;},function(){passi.corri=false;});
@@ -2452,10 +2498,10 @@ function guidaPiedi(){
   $('bEsci').onclick=function(){invia({t:'esci'});};
   ['Casa','Negozi','Basilica','Porto'].forEach(function(n,i){var b=document.createElement('button');b.textContent=n;b.onclick=function(){invia({t:'vai',i:i});};$('luoghi').appendChild(b);});
   if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});
-  timerPiedi=setInterval(function(){invia({t:'piedi',x:passi.x,y:passi.y,c:passi.corri});},100);
+  timerPiedi=setInterval(function(){vestiPiedi();mandaPiedi();},60);
 }
 function dialogoTelefono(m){
-  var d=$('dico'); if(!d)return; d.innerHTML=''; $('piedi').className=m.nome?'parla':'';
+  var d=$('dico'); if(!d)return; d.innerHTML=''; $('piedi').className=m.nome?'parla':'';vestiPiedi();
   if(!m.nome)return;
   var b=document.createElement('b'),p=document.createElement('p');b.textContent=m.nome;p.textContent=m.frase;d.appendChild(b);d.appendChild(p);
   m.scelte.concat(['Ciao, a presto!']).forEach(function(t,i){var k=document.createElement('button');k.textContent=t;if(i===m.scelte.length)k.className='oro';k.onclick=function(){invia({t:'scelta',i:i});};d.appendChild(k);});
