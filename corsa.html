@@ -80,6 +80,20 @@ tr.vero td{background:#f5c542;color:#111;font-weight:bold}
 #kmh{font:bold 38px monospace;line-height:1}#kmh small{font-size:13px}
 #volante{width:min(100%,46vh);height:min(100%,46vh);max-height:48vh;transition:transform .06s linear}
 #frecce button{font-size:22px;padding:6px 16px}
+#hud .fumetto{position:absolute;left:6%;right:6%;bottom:5vh;background:#fffdf4;color:#14202e;border:4px solid #f5c542;border-radius:22px;padding:1.6vh 2vw;text-shadow:none;font-size:3.3vh;text-align:center}
+#hud .fumetto.hide{display:none}
+#hud .fumetto b{color:#1d5fa8}
+#hud .fumetto p{margin:.8vh 0}
+#hud .fumetto i{font-size:2.4vh;color:#666}
+#piedi{position:fixed;left:0;top:0;width:100%;height:100%;overflow:auto;padding:10px;text-align:center;background:#0b1524;color:#fff;touch-action:none}
+#piedi button{font-size:18px;font-weight:bold;touch-action:none;margin:4px}
+#croce{display:grid;grid-template-areas:'. su .' 'sx . dx' '. giu .';grid-template-columns:repeat(3,92px);grid-auto-rows:60px;justify-content:center}
+#croce button{font-size:30px!important}
+#azioni button{font-size:24px!important;padding:14px 30px}
+#bParla:disabled{opacity:.35}
+#dico p{font-size:19px;margin:8px 0}
+#dico button{display:block;width:100%;padding:12px;touch-action:manipulation}
+#piedi.parla #croce,#piedi.parla #azioni,#piedi.parla #luoghi{display:none}
 </style>
 </head>
 <body>
@@ -1779,7 +1793,7 @@ function minimappa(cv,io){
   });
 }
 function ciclo(t){
-  if(fase!=='conto'&&fase!=='gara')return;
+  if(fase!=='conto'&&fase!=='gara'&&fase!=='passeggio')return;
   var dt=Math.max(0,Math.min(.1,(t-ultimo)/1000||0)); ultimo=t;
   /* se la TV va a scatti, abbassa la risoluzione */
   somma+=dt; fotogrammi++;
@@ -1791,6 +1805,11 @@ function ciclo(t){
     }
     somma=0; fotogrammi=0;}
   if(prova&&umani[0]){var u=umani[0];u.sterzo=(tasti.ArrowRight?1:0)-(tasti.ArrowLeft?1:0);u.turbo=!!tasti[' '];u.freno=!!tasti.ArrowDown;}
+  if(fase==='passeggio'){
+    if(prova&&umani[0])umani[0].piedi={x:(tasti.ArrowRight?1:0)-(tasti.ArrowLeft?1:0),y:(tasti.ArrowUp?1:0)-(tasti.ArrowDown?1:0),corri:!!tasti[' ']};
+    else if(umani.every(function(u){return u.perso;})){nuovaSala();return;}
+    cammina(dt);suonoTorre();disegnaPiedi();requestAnimationFrame(ciclo);return;
+  }
   for(var p=Math.ceil(dt/.02),j=0;j<p;j++)passo(dt/p);
   if(fase==='conto'||fase==='gara'){suonoTorre();aggiornaMotori();disegna();informa(t);requestAnimationFrame(ciclo);}
 }
@@ -1814,6 +1833,8 @@ function parti(){
     var av=$('velo'); av.className=''; av.innerHTML='<h1>Preparo la pista…</h1>'; fase='attesa';
     setTimeout(function(){prepara();fase='sala';parti();},80); return;
   }
+  if(passeggio){avviaPasseggio();return;}
+  camminatori=[];
   caricaPista(); tempo=0; preparaGente(); preparaGara(); fase='conto';
   $('gl').className=''; $('hud').className='';
   $('hud').innerHTML=umani.map(function(u){return '<div class="col"><div class="alto"><span class="pos"></span><span class="nome"></span><span class="km"></span></div><div class="zona"></div><canvas class="mappa" width="160" height="300"></canvas><small class="fps"></small><div class="basso"><span class="tl">TURBO</span><div class="barra tb"><i></i></div><div class="barra via pr"><i></i></div></div></div>';}).join('');
@@ -1870,7 +1891,7 @@ function onda(){
 }
 function suonoTorre(){
   if(suonoFatto||!bufTorre||!AC||AC.state!=='running')return;
-  if(!piloti.some(function(a){return a.umano&&a.s>LUNG-520;}))return;
+  if(!(camminatori.length?camminatori:piloti).some(function(a){return a.umano&&a.s>LUNG-520;}))return;
   suonoFatto=true; srcTorre=AC.createBufferSource(); srcTorre.buffer=bufTorre; srcTorre.loop=true;
   var g=AC.createGain();g.gain.setValueAtTime(.01,AC.currentTime);g.gain.linearRampToValueAtTime(1,AC.currentTime+2);
   srcTorre.connect(g);g.connect(uscita);inizioMare=AC.currentTime;srcTorre.start();
@@ -2003,7 +2024,7 @@ function disegnoAuto(x){
 var codice='', connessi=[];
 function tutti(m){connessi.forEach(function(c){if(c.open)c.send(m);});}
 function nuovaSala(){
-  fase='sala'; tappa=0; punti={}; if(camp3)ORA=0; if(srcTorre)srcTorre.stop(); umani=umani.filter(function(u){return !u.perso&&(!u.conn||u.conn.open);});
+  fase='sala'; camminatori=[]; tappa=0; punti={}; if(camp3)ORA=0; if(srcTorre)srcTorre.stop(); umani=umani.filter(function(u){return !u.perso&&(!u.conn||u.conn.open);});
   umani.forEach(function(u){u.pronto=false;u.visto=Date.now();});
   $('gl').className='hide'; $('hud').className='hide';
   salaTV(); tutti({t:'sala'});
@@ -2014,7 +2035,7 @@ function salaTV(){
   var v=$('velo'); v.className='sala scena';
   v.innerHTML='<div id="mare"></div><h1>PIÙ CORSE</h1><div class="scacchi"></div><div>'+PISTE[0].desc+' · 15 piloti</div><div id="sala"><div class="scheda"><div id="corse"></div><div>'+(camp3?'3 corse: facile di giorno, difficile al tramonto, durissima di notte':'Scegli il momento della giornata')+'</div><div id="ore"></div></div><div class="scheda"><div>Inquadra con il telefono</div><div id="qr"></div><div>Codice stanza<div id="codice"></div></div></div></div><div id="elenco" class="posti"></div>';
   function bottone(dove,nome,scelto,fai){var b=document.createElement('button');b.textContent=nome;if(scelto)b.className='oro';b.style.margin='0 6px';b.onclick=fai;$(dove).appendChild(b);}
-  ['Corsa singola','Campionato'].forEach(function(nome,i){bottone('corse',nome,i===(camp3?1:0),function(){scegliPista(i);});});
+  ['Corsa singola','Campionato','Cammina'].forEach(function(nome,i){bottone('corse',nome,i===(passeggio?2:camp3?1:0),function(){scegliPista(i);});});
   if(!camp3)ORE.forEach(function(nome,i){bottone('ore',soloTesto(nome),i===ORA,function(){scegliOra(i);});});
   var scheda=$('ore').parentNode, au=document.createElement('button');au.className='oro';
   var acceso=AC&&AC.state==='running';
@@ -2030,7 +2051,7 @@ function salaTV(){
 }
 /* la TV non sa disegnare le faccine: si tolgono */
 function soloTesto(t){return t.replace(/^[^A-Za-zÀ-ÿ]+/,'');}
-function scegliPista(i){if(fase!=='sala'||!(i===0||i===1))return;camp3=i===1;if(camp3)ORA=0;tappa=0;punti={};salaTV();tutti({t:'pista',i:i});tutti({t:'ora',i:ORA});}
+function scegliPista(i){if(fase!=='sala'||!(i===0||i===1||i===2))return;camp3=i===1;passeggio=i===2;if(camp3)ORA=0;tappa=0;punti={};salaTV();tutti({t:'pista',i:i});tutti({t:'ora',i:ORA});}
 function scegliOra(i){if(fase!=='sala'||!ORE[i])return;ORA=i;salaTV();tutti({t:'ora',i:i});}
 function prossimaCorsa(){
   if(fase!=='fine'||!camp3||tappa>=2)return;
@@ -2052,6 +2073,14 @@ function messaggio(c,m){
   if(m.t==='ora')scegliOra(m.i);
   if(m.t==='prossima')prossimaCorsa();
   if(m.t==='parti')parti();
+  var c=camminatori.filter(function(x){return x.umano===u;})[0];
+  if(fase==='passeggio'&&c){
+    if(m.t==='piedi')u.piedi={x:Math.sign(+m.x||0),y:Math.sign(+m.y||0),corri:!!m.c};
+    if(m.t==='parla')parla(c);
+    if(m.t==='scelta')rispondi(c,m.i|0);
+    if(m.t==='vai')vaiA(c,m.i|0);
+    if(m.t==='esci')nuovaSala();
+  }
   if(m.t==='in'){u.sterzo=Math.max(-1,Math.min(1,+m.s||0));u.turbo=!!m.b;u.freno=!!m.f;}
 }
 function avviaTV(){
@@ -2079,7 +2108,7 @@ function avviaTV(){
       c.on('open',function(){
         if(umani.length>=3||fase!=='sala'){c.send({t:'pieno'});return;}
         connessi.push(c); umani.push({conn:c,visto:Date.now(),nome:'Giocatore '+(umani.length+1),p:0,c:0,sterzo:0});
-        c.send({t:'sala'}); c.send({t:'pista',i:camp3?1:0}); c.send({t:'ora',i:ORA}); salaTV();
+        c.send({t:'sala'}); c.send({t:'pista',i:passeggio?2:camp3?1:0}); c.send({t:'ora',i:ORA}); salaTV();
       });
       c.on('data',function(m){messaggio(c,m);});
       c.on('close',function(){
@@ -2116,8 +2145,8 @@ function sceltaTelefono(){
     invia({t:'pronto',nome:mio.nome,p:mio.p,c:mio.c});
     pad.innerHTML='<h2>Pronto!</h2><p>Quando tutti hanno scelto, premi PARTI.</p><br>';
     var b=document.createElement('button');b.className='oro';b.textContent='PARTI';b.onclick=function(){schermoIntero();invia({t:'parti'});};
-    var h=document.createElement('h2');h.textContent='Corsa';pad.insertBefore(h,pad.lastChild);
-    ['🏁 Corsa singola','🏆 Campionato'].forEach(function(nome,i){var k=document.createElement('button');k.textContent=nome;k.className='corsa'+(i===sceltaCorsa?' oro':'');k.style.margin='6px';k.onclick=function(){invia({t:'pista',i:i});};pad.appendChild(k);});
+    var h=document.createElement('h2');h.textContent='Cosa facciamo?';pad.insertBefore(h,pad.lastChild);
+    ['🏁 Corsa singola','🏆 Campionato','🚶 Cammina'].forEach(function(nome,i){var k=document.createElement('button');k.textContent=nome;k.className='corsa'+(i===sceltaCorsa?' oro':'');k.style.margin='6px';k.onclick=function(){invia({t:'pista',i:i});};pad.appendChild(k);});
     pad.appendChild(document.createElement('br'));
     ORE.forEach(function(nome,i){var k=document.createElement('button');k.textContent=nome;k.className='momento'+(i===ORA?' oro':'');k.style.margin='6px';k.onclick=function(){invia({t:'ora',i:i});};pad.appendChild(k);});
     pad.appendChild(document.createElement('br'));pad.appendChild(b);
@@ -2171,7 +2200,10 @@ premi('bDx',function(){comandi.tocco=1;},function(){comandi.tocco=0;});
 function dalTV(m){
   if(m.t==='pista'){sceltaCorsa=m.i;Array.prototype.forEach.call(document.querySelectorAll('.corsa'),function(k,i){k.className='corsa'+(i===m.i?' oro':'');});}
   if(m.t==='ora'){ORA=m.i;Array.prototype.forEach.call(document.querySelectorAll('.momento'),function(k,i){k.className='momento'+(i===m.i?' oro':'');});}
-  if(m.t==='sala'){clearInterval(timerInvio);sceltaTelefono();}
+  if(m.t==='sala'){clearInterval(timerInvio);chiudiPiedi();sceltaTelefono();}
+  if(m.t==='cammina')guidaPiedi();
+  if(m.t==='vicino'&&$('bParla'))$('bParla').disabled=!m.nome;
+  if(m.t==='dialogo')dialogoTelefono(m);
   if(m.t==='urto'&&navigator.vibrate)navigator.vibrate(120);
   if(m.t==='via'){comandi.b=comandi.f=false;comandi.tocco=0;guida();}
   if(m.t==='gara'){$('info').textContent=m.arrivato?'Arrivato '+m.pos+'°!':'Posizione '+m.pos+'°';$('carica').style.width=m.turbo*100+'%';$('carica').style.background=m.turbo>=1?'#3dff8a':'';$('kmh').firstChild.textContent=(m.v||0)+' ';}
@@ -2179,7 +2211,7 @@ function dalTV(m){
 }
 function avviaTelefono(cod){
   var p=$('pad'); p.className=''; p.textContent='Collegamento alla TV...';
-  function errore(t){clearInterval(timerInvio);document.body.className='';$('guida').className='hide';p.className='';p.innerHTML='<h2></h2><br><button class="oro" onclick="location.reload()">Riprova</button>';p.firstChild.textContent=t;}
+  function errore(t){clearInterval(timerInvio);chiudiPiedi();document.body.className='';$('guida').className='hide';p.className='';p.innerHTML='<h2></h2><br><button class="oro" onclick="location.reload()">Riprova</button>';p.firstChild.textContent=t;}
   carica(PEER,function(){
     var peer=new Peer();
     peer.on('open',function(){
@@ -2193,16 +2225,180 @@ function avviaTelefono(cod){
   },function(){errore('Controlla la connessione internet.');});
 }
 
+/* ---------- PASSEGGIATA: si scende dall'auto, si gira a piedi e si chiacchiera ---------- */
+var passeggio=false, camminatori=[], abitanti=[], modPiedi=null, modSegno=null;
+var GENERI={cartoleria:['Quaderni, penne e anche i colori. Ti serve qualcosa per la scuola?',['Cosa va di più?','Le agende: a fine dicembre le vogliono tutti.']],
+  market:['Buongiorno! Oggi il pane è ancora caldo.',['Cosa mi consigli per pranzo?','Due malloreddus al sugo di salsiccia e passa la paura.']],
+  bazar:['Entra pure, qui trovi di tutto. Anche quello che non sapevi di cercare.',['Hai un aquilone?','L\'ultimo l\'hanno preso i bambini qui fuori!']],
+  bar:['Ciao! Un caffè al volo o ti siedi con calma?',['Che si dice in città?','Che stamattina passano certe macchinine a tutta velocità!']],
+  altro:['Ciao! Fai due passi per Porto Torres?',['È tranquillo qui?','Quando non c\'è la gara, sì. Quando c\'è, meglio stare sul marciapiede.']]};
+function preparaAbitanti(){
+  abitanti=[];
+  function metti(nome,s,lato,n,saluto,domande){
+    var q=punto(s), x=lato*(s<300?9.4:10.4);
+    if(inAcqua(q.p[0]+q.r[0]*x,q.p[2]+q.r[2]*x))x=-x;
+    abitanti.push({nome:nome,s:s,x:x,p:add(add(q.p,mul(q.r,x)),[0,-.18,0]),verso:mul(q.r,-Math.sign(x)),n:n%12,saluto:saluto,domande:domande});
+  }
+  metti('Signora Pasqualina',140,1,5,'Oh, finalmente qualcuno che va a piedi! Da dove vieni?',[['Dal Satellite.','Allora sei di casa. Se vai dritto arrivi fino alla torre, ma è lunga!'],['Com\'è via Piemonte?','Con i ragazzi che giocano è sempre viva. Attento alle macchine in gara.']]);
+  negozi.slice(0,6).forEach(function(o,i){
+    var q=punto(o.s), lato=dot(sub([o.x,q.p[1],o.z],q.p),q.r)>0?1:-1, N=NEGOZI[o.i], g=GENERI[N[1]]||GENERI.altro;
+    metti('Da '+N[0],o.s,lato,i*5+2,g[0],[g[1],['Dove vado adesso?','Segui la strada: prima o poi trovi San Gavino, e in fondo il porto.']]);
+  });
+  if(basilica_)metti('Gavina, la guida',basilica_.s-6,basilica_.x>punto(basilica_.s).p[0]?1:-1,1,'Benvenuto a San Gavino. Vuoi sapere qualcosa sulla basilica?',[
+    ['È antica?','Sì: è dell\'XI secolo ed è la più grande chiesa romanica della Sardegna.'],
+    ['Cos\'ha di speciale?','Ha due absidi, una di fronte all\'altra, e per questo non ha una vera facciata.'],
+    ['Chi era Gavino?','Un martire di Turris. La basilica ricorda lui, Proto e Gianuario: a Pentecoste c\'è la Festa Manna.']]);
+  metti('Efisio, il pescatore',LUNG-210,1,4,'Piano, che spaventi i pesci... Scherzo, oggi non abbocca niente lo stesso.',[['Cosa si pesca qui?','Quando va bene, orate e muggini. Quando va male, scarpe.'],['Che isola c\'è di fronte?','L\'Asinara. È parco nazionale, con gli asinelli bianchi. Vacci, merita.']]);
+  metti('Marta, marinaia',LUNG-120,-1,7,'Guarda il traghetto: esce piano piano, con tutta la calma del mondo.',[['Dove va?','Da Porto Torres si parte per il continente, per esempio per Genova, e per Barcellona.'],['Ti piace il mare?','Con il maestrale un po\' meno!']]);
+  metti('Antioco, il custode',LUNG-45,-1,8,'Eccola, la Torre Aragonese. Sei arrivato fin qui a piedi?',[['Quanti anni ha?','È del Trecento: gli Aragonesi la costruirono per guardare il porto.'],['Si può salire?','Oggi no. Per ora la guardiamo da sotto, va bene?']]);
+}
+function preparaPiedi(){
+  function fai(n,po){var v=[];MAT=0;persona(v,0,0,0,0,n,po);return maglia(v);}
+  if(!modPiedi){
+    modPiedi=[];for(var n=0;n<12;n++)modPiedi.push(null);
+    var v=[],c=[1,.82,.15],a=[0,.26,0],b=[0,-.26,0],d=[[.17,0,0],[0,0,.17],[-.17,0,0],[0,0,-.17]];
+    MAT=10;for(var i=0;i<4;i++){tri(v,a,d[i],d[(i+1)%4],c);tri(v,b,d[(i+1)%4],d[i],mul(c,.8));}MAT=0;modSegno=maglia(v);
+  }
+  camminatori.concat(abitanti).forEach(function(q){
+    var n=q.n; if(!modPiedi[n])modPiedi[n]={passi:[0,1,2,3,4,5,6,7].map(function(i){return fai(n,i/8);}),fermo:fai(n,'fermo')};
+  });
+}
+function dici(c,m){var u=c.umano;if(u&&u.conn&&u.conn.open)u.conn.send(m);}
+function avviaPasseggio(){
+  caricaPista(); preparaGente(); oggetti=[]; fumi=[]; tempo=0; suonoFatto=false;
+  var da=basilica_?basilica_.s-30:500;
+  camminatori=umani.map(function(u,i){u.piedi={x:0,y:0,corri:false};return {umano:u,n:(u.p*5+i)%12,s:da-i*1.5,x:-9+i*1.3,h:0,v:0,passo:0,vicino:null,parla:null,risposta:''};});
+  preparaAbitanti(); preparaPiedi();
+  fase='passeggio'; $('gl').className=''; $('velo').className='hide'; $('hud').className='';
+  $('hud').innerHTML=camminatori.map(function(){return '<div class="col"><div class="alto"><span class="nome"></span></div><div class="zona"></div><small class="fps"></small><div class="fumetto hide"><b></b><p></p><i></i></div></div>';}).join('');
+  camminatori.forEach(function(c,i){$('hud').children[i].querySelector('.nome').textContent=c.umano.nome;});
+  tutti({t:'cammina'}); riscaldo=0; somma=0; fotogrammi=0; ultimo=performance.now(); requestAnimationFrame(ciclo);
+}
+function cammina(dt){
+  tempo+=dt;
+  camminatori.forEach(function(c){
+    var u=c.umano, i=u.piedi||{x:0,y:0};
+    if(!c.parla){
+      c.h+=(i.x||0)*2.5*dt;
+      var voluta=(i.y||0)*(i.corri?11:4.2); if((i.y||0)<0)voluta*=.6;
+      c.v+=Math.max(-25*dt,Math.min(25*dt,voluta-c.v));
+      c.s=Math.max(3,Math.min(LUNG+20,c.s+Math.cos(c.h)*c.v*dt));
+      var lim=c.s<300?10.2:12.4; c.x=Math.max(-lim,Math.min(lim,c.x+Math.sin(c.h)*c.v*dt));
+    }else c.v=0;
+    c.passo=(c.passo+Math.abs(c.v)*dt/1.6)%1;
+    var q=punto(c.s); c.p=add(add(q.p,mul(q.r,c.x)),[0,Math.abs(c.x)>LARGO+.6?-.18:0,0]);
+    var vicino=null,dm=3.6;
+    abitanti.forEach(function(a){var d=Math.hypot(a.p[0]-c.p[0],a.p[2]-c.p[2]);if(d<dm){dm=d;vicino=a;}});
+    if(vicino!==c.vicino){c.vicino=vicino;dici(c,{t:'vicino',nome:vicino?vicino.nome:null});}
+  });
+}
+function parla(c){
+  var a=c.vicino; if(!a||c.parla)return;
+  c.parla=a; c.risposta=a.saluto; c.chiesto='';
+  /* ci si gira l'uno verso l'altro */
+  var q=punto(c.s), d=sub(a.p,c.p); c.h=Math.atan2(dot(d,q.r),dot(d,q.f));
+  dici(c,{t:'dialogo',nome:a.nome,frase:a.saluto,scelte:a.domande.map(function(x){return x[0];})});
+}
+function rispondi(c,i){
+  var a=c.parla; if(!a)return;
+  var d=a.domande[i];
+  if(!d){c.parla=null;dici(c,{t:'dialogo',nome:null});dici(c,{t:'vicino',nome:c.vicino?c.vicino.nome:null});return;}
+  c.chiesto=d[0]; c.risposta=d[1];
+  dici(c,{t:'dialogo',nome:a.nome,frase:d[1],scelte:a.domande.map(function(x){return x[0];})});
+}
+function vaiA(c,i){
+  var s=[60,470,basilica_?basilica_.s-30:2200,LUNG-230][i]; if(s===undefined)return;
+  c.parla=null; c.s=s; c.x=-9; c.h=0; c.v=0; dici(c,{t:'dialogo',nome:null});
+}
+function disegnaPiedi(){
+  var cv=$('gl'), W=Math.round(Math.min(innerWidth*Math.min(window.devicePixelRatio||1,2),1600)*scala), H=Math.round(W*innerHeight/innerWidth);
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  gl.enable(gl.SCISSOR_TEST);
+  var n=camminatori.length, T=performance.now()/1000;
+  camminatori.forEach(function(c,i){
+    var x=Math.floor(i*W/n), w=Math.floor((i+1)*W/n)-x, asp=w/H, q=punto(c.s);
+    gl.viewport(x,0,w,H);gl.scissor(x,0,w,H);gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(loc.Q,ORA);gl.uniform3f(loc.P,c.p[0],c.p[1],c.p[2]);
+    var fw=add(mul(q.f,Math.cos(c.h)),mul(q.r,Math.sin(c.h)));gl.uniform3f(loc.F,fw[0],fw[1],fw[2]);
+    gl.uniform1f(loc.L,0);gl.uniformMatrix4fv(loc.V,false,UNO);gl.depthMask(false);disegnaMaglia(cielo,UNO);gl.depthMask(true);gl.uniform1f(loc.L,1);
+    var dietro=punto(c.s-Math.cos(c.h)*4.6), lx=Math.max(-13,Math.min(13,c.x-Math.sin(c.h)*4.6));
+    var occhio=add(add(dietro.p,mul(dietro.r,lx)),[0,2.7,0]), meta=add(add(c.p,mul(fw,3)),[0,1.25,0]);
+    /* mentre si parla si guarda di lato, così si vedono tutti e due */
+    if(c.parla){var mz=mul(add(c.p,c.parla.p),.5), di=[-fw[2],0,fw[0]]; occhio=add(add(mz,mul(di,3.6)),add(mul(fw,-1.6),[0,2.1,0])); meta=add(mz,[0,.85,0]);}
+    gl.uniform3f(loc.E,occhio[0],occhio[1],occhio[2]);gl.uniform1f(loc.O,onda());gl.uniform1f(loc.W,T%1000);gl.uniform1f(loc.T,T%1000);
+    var VV=vista(occhio,meta,[0,1,0],asp<.8?1.3:asp<1.2?1.15:.95,asp);gl.uniformMatrix4fv(loc.V,false,VV);
+    var lontano=scala<.65?200:270, vicino=scala<.65?60:110;
+    mondo.forEach(function(m){if(siVede(m.c,VV,occhio,lontano))disegnaMaglia(m,UNO);});
+    palazzi.forEach(function(k){var b=k[0].c;if(!siVede(b,VV,occhio,lontano))return;
+      var dx=Math.max(b[0]-occhio[0],0,occhio[0]-b[3]), dz=Math.max(b[2]-occhio[2],0,occhio[2]-b[5]);
+      disegnaMaglia(dx*dx+dz*dz<vicino*vicino?k[0]:k[1],UNO);});
+    gl.enable(gl.BLEND);gl.depthMask(false);gl.uniform1f(loc.L,0);gl.uniform1f(loc.A,ORA===2?.18:.4);
+    ombreMondo.forEach(function(m){if(siVede(m.c,VV,occhio,scala<.65?110:190))disegnaMaglia(m,UNO);});
+    camminatori.concat(abitanti).forEach(function(p){disegnaMaglia(ombra,[.3,0,0,0,0,1,0,0,0,0,.14,0,p.p[0],p.p[1]+.02,p.p[2],1]);});
+    gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(loc.L,1);gl.uniform1f(loc.A,1);
+    disegnaGente(c); disegnaPorto(occhio,T); disegnaGabbiani(occhio,T);
+    abitanti.forEach(function(a){
+      if(Math.hypot(a.p[0]-c.p[0],a.p[2]-c.p[2])>90)return;
+      var d=sub(c.p,a.p); if(Math.hypot(d[0],d[2])>5)d=a.verso;
+      disegnaMaglia(modPiedi[a.n].fermo,posto(a.p[0],a.p[1],a.p[2],d[0],d[2]));
+      if(c.parla!==a)disegnaMaglia(modSegno,posto(a.p[0],a.p[1]+2.45+Math.sin(T*3)*.08,a.p[2],Math.sin(T*2),Math.cos(T*2)));
+    });
+    camminatori.forEach(function(p){
+      var r=punto(p.s), d=add(mul(r.f,Math.cos(p.h)),mul(r.r,Math.sin(p.h))), m=modPiedi[p.n];
+      disegnaMaglia(Math.abs(p.v)>.3?m.passi[Math.floor(p.passo*8)%8]:m.fermo,posto(p.p[0],p.p[1],p.p[2],d[0],d[2]));
+    });
+    var h=$('hud').children[i];
+    if(h){
+      h.querySelector('.zona').textContent=c.parla?'':c.vicino?'Premi PARLA: '+c.vicino.nome:negozioVicino(c.s)||zona(c.s);
+      h.querySelector('.fps').textContent=fps?fps+' fps':'';
+      var f=h.querySelector('.fumetto');f.className='fumetto'+(c.parla?'':' hide');
+      if(c.parla){f.querySelector('b').textContent=c.parla.nome;f.querySelector('p').textContent=c.risposta;f.querySelector('i').textContent=c.chiesto?'Tu: '+c.chiesto:'';}
+    }
+  });
+}
+/* telefono: croce direzionale e frasi da scegliere */
+var passi={x:0,y:0,corri:false}, timerPiedi=null;
+function chiudiPiedi(){clearInterval(timerPiedi);var p=$('piedi');if(p)p.parentNode.removeChild(p);}
+function guidaPiedi(){
+  chiudiPiedi(); document.body.className=''; $('pad').className='hide'; $('guida').className='hide';
+  var d=document.createElement('div');d.id='piedi';
+  d.innerHTML='<div id="dico"></div><div id="luoghi"></div><div id="croce"><button data-y="1" style="grid-area:su">▲</button><button data-x="-1" style="grid-area:sx">◀</button><button data-x="1" style="grid-area:dx">▶</button><button data-y="-1" style="grid-area:giu">▼</button></div><div id="azioni"><button id="bParla" class="oro" disabled>PARLA</button><button id="bCorri">CORRI</button></div><button id="bEsci">Esci dalla passeggiata</button>';
+  document.body.appendChild(d);
+  passi={x:0,y:0,corri:false};
+  function tieni(b,si,no){b.addEventListener('pointerdown',function(e){e.preventDefault();if(b.setPointerCapture)b.setPointerCapture(e.pointerId);si();invia({t:'piedi',x:passi.x,y:passi.y,c:passi.corri});});
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){b.addEventListener(n,function(){no();invia({t:'piedi',x:passi.x,y:passi.y,c:passi.corri});});});
+    b.addEventListener('contextmenu',function(e){e.preventDefault();});}
+  Array.prototype.forEach.call(d.querySelectorAll('#croce button'),function(b){var k=b.dataset.x?'x':'y',v=+b.dataset[k];tieni(b,function(){passi[k]=v;},function(){passi[k]=0;});});
+  tieni($('bCorri'),function(){passi.corri=true;},function(){passi.corri=false;});
+  $('bParla').onclick=function(){invia({t:'parla'});};
+  $('bEsci').onclick=function(){invia({t:'esci'});};
+  ['Via Piemonte','Negozi','Basilica','Porto'].forEach(function(n,i){var b=document.createElement('button');b.textContent=n;b.onclick=function(){invia({t:'vai',i:i});};$('luoghi').appendChild(b);});
+  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});
+  timerPiedi=setInterval(function(){invia({t:'piedi',x:passi.x,y:passi.y,c:passi.corri});},100);
+}
+function dialogoTelefono(m){
+  var d=$('dico'); if(!d)return; d.innerHTML=''; $('piedi').className=m.nome?'parla':'';
+  if(!m.nome)return;
+  var b=document.createElement('b'),p=document.createElement('p');b.textContent=m.nome;p.textContent=m.frase;d.appendChild(b);d.appendChild(p);
+  m.scelte.concat(['Ciao, a presto!']).forEach(function(t,i){var k=document.createElement('button');k.textContent=t;if(i===m.scelte.length)k.className='oro';k.onclick=function(){invia({t:'scelta',i:i});};d.appendChild(k);});
+}
+
 /* ---------- AVVIO ---------- */
 window.addEventListener('keydown',function(e){tasti[e.key]=true;});
 window.addEventListener('keyup',function(e){tasti[e.key]=false;});
+/* col telecomando: indietro esce dalla passeggiata. In prova: Invio parla, 1-4 risponde */
+window.addEventListener('keydown',function(e){
+  if(fase!=='passeggio')return;
+  if(e.key==='Escape'||e.key==='Backspace'){e.preventDefault();nuovaSala();return;}
+  if(prova&&camminatori[0]){if(e.key==='Enter')parla(camminatori[0]);if(/^[1-4]$/.test(e.key))rispondi(camminatori[0],+e.key-1);}
+});
 preparaScena();
 var q=new URLSearchParams(location.search);
 if(q.get('stanza'))avviaTelefono(q.get('stanza'));
 else if(q.has('telefono'))sceltaTelefono();
 else if(q.has('prova')){
   /* ?prova=1|2|3 : senza telefono; frecce = sterzo, spazio = turbo, freccia giù = freno */
-  prova=true; ORA=Math.max(0,Math.min(2,+q.get('ora')||0));
+  prova=true; passeggio=q.has('cammina'); ORA=Math.max(0,Math.min(2,+q.get('ora')||0));
   for(var i=0;i<Math.max(1,Math.min(3,+q.get('prova')||1));i++)umani.push({nome:'Giocatore '+(i+1),p:i*3,c:i*4,pronto:true,sterzo:0});
   parti();
 }else avviaTV();
