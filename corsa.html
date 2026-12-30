@@ -89,7 +89,8 @@ tr.vero td{background:#f5c542;color:#111;font-weight:bold}
 #piedi button{font-size:18px;font-weight:bold;touch-action:none;margin:4px}
 #croce{display:grid;grid-template-areas:'. su .' 'sx . dx' '. giu .';grid-template-columns:repeat(3,92px);grid-auto-rows:60px;justify-content:center}
 #croce button{font-size:30px!important}
-#azioni button{font-size:24px!important;padding:14px 30px}
+#azioni button{font-size:24px!important;padding:10px 30px}
+#bAuto{background:#0a7ea4;padding:8px 24px}
 #bParla:disabled{opacity:.35}
 #dico p{font-size:19px;margin:8px 0}
 #dico button{display:block;width:100%;padding:12px;touch-action:manipulation}
@@ -1174,7 +1175,7 @@ function autoLontana(c,p){
   sfera(v,[0,2.1,-.36],.26,.3,.27,rgb(P[1]),3,7); sfera(v,[0,2.27,-.42],.28,.18,.29,rgb(P[2]),3,7);
   MAT=0; return v;
 }
-function costruisciAuto(c,p,fine_){
+function costruisciAuto(c,p,fine_,vuota){
   var v=[], col=rgb(AUTO[c][1]), forma=AUTO[c][2], P=PERSONAGGI[p], nero=[.07,.07,.08], cromo=[.75,.77,.8];
   var N=fine_?18:10, NR=fine_?18:10, LA=fine_?9:5, LO=fine_?14:8;
   var pelle=rgb(P[1]), chioma=rgb(P[2]), maglia_=rgb(P[3]);
@@ -1214,6 +1215,7 @@ function costruisciAuto(c,p,fine_){
     ruota(v,q[0]*lx,R,q[1],R,q[1]<0?.52:.44,NR);
     if(forma!==3){MAT=6;for(var a=0;a<6;a++){var a0=.35+a*.41,a1=a0+.41,pp=function(an,x){return [q[0]*x,R+Math.sin(an)*(R+.1),q[1]+Math.cos(an)*(R+.1)];};quad(v,pp(a0,lx-.3),pp(a0,lx+.26),pp(a1,lx+.26),pp(a1,lx-.3),mul(col,.85));}}
   });
+  if(vuota){MAT=0;return v;}
   /* ---- pilota ---- */
   var y=t-.12, stile=p%4;
   MAT=0;
@@ -2033,9 +2035,9 @@ function salaTV(){
   if(tv&&umani.length)prenota();
   if(fase!=='sala')return;
   var v=$('velo'); v.className='sala scena';
-  v.innerHTML='<div id="mare"></div><h1>PIÙ CORSE</h1><div class="scacchi"></div><div>'+PISTE[0].desc+' · 15 piloti</div><div id="sala"><div class="scheda"><div id="corse"></div><div>'+(camp3?'3 corse: facile di giorno, difficile al tramonto, durissima di notte':'Scegli il momento della giornata')+'</div><div id="ore"></div></div><div class="scheda"><div>Inquadra con il telefono</div><div id="qr"></div><div>Codice stanza<div id="codice"></div></div></div></div><div id="elenco" class="posti"></div>';
+  v.innerHTML='<div id="mare"></div><h1>PIÙ CORSE</h1><div class="scacchi"></div><div>'+PISTE[0].desc+' · 15 piloti</div><div id="sala"><div class="scheda"><div id="corse"></div><div>'+(camp3?'3 corse: facile di giorno, difficile al tramonto, durissima di notte':passeggio?'Giro libero: a piedi o in macchina, senza gare':'Scegli il momento della giornata')+'</div><div id="ore"></div></div><div class="scheda"><div>Inquadra con il telefono</div><div id="qr"></div><div>Codice stanza<div id="codice"></div></div></div></div><div id="elenco" class="posti"></div>';
   function bottone(dove,nome,scelto,fai){var b=document.createElement('button');b.textContent=nome;if(scelto)b.className='oro';b.style.margin='0 6px';b.onclick=fai;$(dove).appendChild(b);}
-  ['Corsa singola','Campionato','Cammina'].forEach(function(nome,i){bottone('corse',nome,i===(passeggio?2:camp3?1:0),function(){scegliPista(i);});});
+  ['Corsa singola','Campionato','Cammina · senza gara'].forEach(function(nome,i){bottone('corse',nome,i===(passeggio?2:camp3?1:0),function(){scegliPista(i);});});
   if(!camp3)ORE.forEach(function(nome,i){bottone('ore',soloTesto(nome),i===ORA,function(){scegliOra(i);});});
   var scheda=$('ore').parentNode, au=document.createElement('button');au.className='oro';
   var acceso=AC&&AC.state==='running';
@@ -2076,7 +2078,8 @@ function messaggio(c,m){
   var c=camminatori.filter(function(x){return x.umano===u;})[0];
   if(fase==='passeggio'&&c){
     if(m.t==='piedi')u.piedi={x:Math.sign(+m.x||0),y:Math.sign(+m.y||0),corri:!!m.c};
-    if(m.t==='parla')parla(c);
+    if(m.t==='parla')premiAzione(c);
+    if(m.t==='auto')saliScendi(c);
     if(m.t==='scelta')rispondi(c,m.i|0);
     if(m.t==='vai')vaiA(c,m.i|0);
     if(m.t==='esci')nuovaSala();
@@ -2146,7 +2149,7 @@ function sceltaTelefono(){
     pad.innerHTML='<h2>Pronto!</h2><p>Quando tutti hanno scelto, premi PARTI.</p><br>';
     var b=document.createElement('button');b.className='oro';b.textContent='PARTI';b.onclick=function(){schermoIntero();invia({t:'parti'});};
     var h=document.createElement('h2');h.textContent='Cosa facciamo?';pad.insertBefore(h,pad.lastChild);
-    ['🏁 Corsa singola','🏆 Campionato','🚶 Cammina'].forEach(function(nome,i){var k=document.createElement('button');k.textContent=nome;k.className='corsa'+(i===sceltaCorsa?' oro':'');k.style.margin='6px';k.onclick=function(){invia({t:'pista',i:i});};pad.appendChild(k);});
+    ['🏁 Corsa singola','🏆 Campionato','🚶 Cammina (senza gara)'].forEach(function(nome,i){var k=document.createElement('button');k.textContent=nome;k.className='corsa'+(i===sceltaCorsa?' oro':'');k.style.margin='6px';k.onclick=function(){invia({t:'pista',i:i});};pad.appendChild(k);});
     pad.appendChild(document.createElement('br'));
     ORE.forEach(function(nome,i){var k=document.createElement('button');k.textContent=nome;k.className='momento'+(i===ORA?' oro':'');k.style.margin='6px';k.onclick=function(){invia({t:'ora',i:i});};pad.appendChild(k);});
     pad.appendChild(document.createElement('br'));pad.appendChild(b);
@@ -2202,7 +2205,8 @@ function dalTV(m){
   if(m.t==='ora'){ORA=m.i;Array.prototype.forEach.call(document.querySelectorAll('.momento'),function(k,i){k.className='momento'+(i===m.i?' oro':'');});}
   if(m.t==='sala'){clearInterval(timerInvio);chiudiPiedi();sceltaTelefono();}
   if(m.t==='cammina')guidaPiedi();
-  if(m.t==='vicino'&&$('bParla'))$('bParla').disabled=!m.nome;
+  if(m.t==='stato'&&$('bParla')){$('bParla').disabled=!m.azione||m.azione==='ASPETTA...';$('bParla').textContent=m.azione||'PARLA';
+    $('bParla').className='oro'+(m.guida?' hide':'');$('bAuto').textContent=m.guida?'Parcheggia e scendi':'🚗 Sali in macchina';$('bCorri').textContent=m.guida?'VELOCE':'CORRI';}
   if(m.t==='dialogo')dialogoTelefono(m);
   if(m.t==='urto'&&navigator.vibrate)navigator.vibrate(120);
   if(m.t==='via'){comandi.b=comandi.f=false;comandi.tocco=0;guida();}
@@ -2239,6 +2243,8 @@ function preparaAbitanti(){
     if(inAcqua(q.p[0]+q.r[0]*x,q.p[2]+q.r[2]*x))x=-x;
     abitanti.push({nome:nome,s:s,x:x,p:add(add(q.p,mul(q.r,x)),[0,-.18,0]),verso:mul(q.r,-Math.sign(x)),n:n%12,saluto:saluto,domande:domande});
   }
+  metti('Casa tua',62,1,0,'Sei arrivato a casa, in via Piemonte. Dentro non si può ancora entrare.',[['Mi riposo un attimo','Ti siedi sul gradino di casa. Che pace.'],['Saluto i vicini','La signora Pasqualina ti saluta con la mano dalla strada.']]);
+  abitanti[abitanti.length-1].casa=true;
   metti('Signora Pasqualina',140,1,5,'Oh, finalmente qualcuno che va a piedi! Da dove vieni?',[['Dal Satellite.','Allora sei di casa. Se vai dritto arrivi fino alla torre, ma è lunga!'],['Com\'è via Piemonte?','Con i ragazzi che giocano è sempre viva. Attento alle macchine in gara.']]);
   negozi.slice(0,6).forEach(function(o,i){
     var q=punto(o.s), lato=dot(sub([o.x,q.p[1],o.z],q.p),q.r)>0?1:-1, N=NEGOZI[o.i], g=GENERI[N[1]]||GENERI.altro;
@@ -2263,12 +2269,69 @@ function preparaPiedi(){
     var n=q.n; if(!modPiedi[n])modPiedi[n]={passi:[0,1,2,3,4,5,6,7].map(function(i){return fai(n,i/8);}),fermo:fai(n,'fermo')};
   });
 }
+var PESCI=['un\'orata da mezzo chilo','un bel muggine','un sarago','un polpo arrabbiato','una triglia rossa','una spigola enorme','uno scarpone'], modCanna=null, modSugaro=null;
+function preparaAuto(){
+  camminatori.forEach(function(c,i){
+    if(c.modello)gl.deleteBuffer(c.modello.b), gl.deleteBuffer(c.pieno.b);
+    c.modello=maglia(costruisciAuto(c.umano.c,c.umano.p,true,true)); c.pieno=maglia(costruisciAuto(c.umano.c,c.umano.p,true));
+    c.auto={s:c.s+4+i*6,x:-6.5,h:0,v:0}; c.guida=false; c.pesca=null; c.pesci=0;
+  });
+  if(!modCanna){var v=[];MAT=0;tubo(v,[.18,1.05,.25],[.18,2.35,1.7],.03,.012,[.35,.24,.12],5);tubo(v,[.18,2.35,1.7],[0,.05,4.6],.006,.006,[.95,.95,.95],3);modCanna=maglia(v);
+    v=[];sfera(v,[0,.04,0],.11,.11,.11,[.9,.1,.08],5,8);sfera(v,[0,.14,0],.06,.06,.06,[1,1,1],4,6);modSugaro=maglia(v);}
+}
+/* dove comincia l'acqua, andando verso il mare dal centro della strada */
+function riva(s){var q=punto(s);for(var x=8;x<30;x+=.5){var k=Math.floor((q.p[2]+q.r[2]*x-FZ+14)/4);if(bordo_[k]!==undefined&&q.p[0]+q.r[0]*x>bordo_[k]+13)return x;}return 0;}
+function zonaPesca(s){return s>LUNG-235&&s<LUNG-140;}
+function postoPesca(c){return zonaPesca(c.s)&&c.x>8;}
+/* che cosa fa adesso il tasto grande del telefono */
+function azione(c){
+  if(c.guida||c.parla)return null;
+  if(c.pesca)return c.pesca.stato==='abbocca'?'TIRA!':c.pesca.stato==='attesa'?'ASPETTA...':'RILANCIA';
+  if(c.vicino)return c.vicino.casa?'ENTRA':'PARLA';
+  return postoPesca(c)?'PESCA':null;
+}
+function aggiornaTelefono(c){
+  var a=azione(c), k=a+'|'+c.guida;
+  if(k!==c.tasto){c.tasto=k;dici(c,{t:'stato',azione:a,guida:c.guida});}
+}
+function lancia(c){var r=riva(c.s);if(r)c.x=r-1.3;c.pesca={stato:'attesa',t:tempo+2.5+Math.random()*5,testo:'Lenza in acqua... aspetta che abbocchi.'};c.h=Math.PI/2;c.v=0;}
+function premiAzione(c){
+  if(c.parla||c.guida)return;
+  var P=c.pesca;
+  if(!P){if(c.vicino)parla(c);else if(postoPesca(c))lancia(c);}
+  else if(P.stato==='abbocca'){var i=Math.floor(Math.random()*PESCI.length);if(i<PESCI.length-1)c.pesci++;
+    c.pesca={stato:'esito',testo:'Hai preso '+PESCI[i]+'!'+(c.pesci?'  Pesci nel secchio: '+c.pesci:'')};}
+  else if(P.stato==='attesa')c.pesca={stato:'esito',testo:'Hai tirato troppo presto.'};
+  else lancia(c);
+}
+function saliScendi(c){
+  var A=c.auto;
+  if(c.guida){
+    if(Math.abs(A.v)>2)return;
+    A.v=0;c.guida=false;c.s=A.s;var lato=A.x>0?1:-1;c.x=Math.max(-12,Math.min(12,A.x+lato*2.1));c.h=A.h;c.v=0;
+  }else{
+    if(c.parla){c.parla=null;dici(c,{t:'dialogo',nome:null});}
+    c.pesca=null;c.guida=true;A.v=0;c.s=A.s;c.x=A.x;c.h=A.h;c.v=0;c.vicino=null;
+  }
+}
+/* si guida piano o veloce come si vuole: nessuna gara, nessun avversario */
+function guidaAuto(c,i,dt){
+  var A=c.auto, cima=i.corri?30:14, v=A.v;
+  if(i.y>0)v=v<0?Math.min(0,v+30*dt):Math.min(cima,v+11*dt);
+  else if(i.y<0)v=v>0?Math.max(0,v-28*dt):Math.max(-5,v-7*dt);
+  else v=v>0?Math.max(0,v-6*dt):Math.min(0,v+6*dt);
+  if(v>cima)v=Math.max(cima,v-12*dt);
+  A.h+=(i.x||0)*1.7*dt*Math.max(-1,Math.min(1,v/7));
+  A.s=Math.max(3,Math.min(LUNG+20,A.s+Math.cos(A.h)*v*dt));
+  A.x=Math.max(-8.6,Math.min(8.6,A.x+Math.sin(A.h)*v*dt)); A.v=v;
+  c.s=A.s;c.x=A.x;c.h=A.h;c.v=v;
+}
 function dici(c,m){var u=c.umano;if(u&&u.conn&&u.conn.open)u.conn.send(m);}
 function avviaPasseggio(){
   caricaPista(); preparaGente(); oggetti=[]; fumi=[]; tempo=0; suonoFatto=false;
   var da=basilica_?basilica_.s-30:500;
   camminatori=umani.map(function(u,i){u.piedi={x:0,y:0,corri:false};return {umano:u,n:(u.p*5+i)%12,s:da-i*1.5,x:-9+i*1.3,h:0,v:0,passo:0,vicino:null,parla:null,risposta:''};});
-  preparaAbitanti(); preparaPiedi();
+  preparaAbitanti(); preparaPiedi(); preparaAuto();
   fase='passeggio'; $('gl').className=''; $('velo').className='hide'; $('hud').className='';
   $('hud').innerHTML=camminatori.map(function(){return '<div class="col"><div class="alto"><span class="nome"></span></div><div class="zona"></div><small class="fps"></small><div class="fumetto hide"><b></b><p></p><i></i></div></div>';}).join('');
   camminatori.forEach(function(c,i){$('hud').children[i].querySelector('.nome').textContent=c.umano.nome;});
@@ -2278,18 +2341,24 @@ function cammina(dt){
   tempo+=dt;
   camminatori.forEach(function(c){
     var u=c.umano, i=u.piedi||{x:0,y:0};
-    if(!c.parla){
+    if(c.pesca){
+      if(i.x||i.y)c.pesca=null;
+      else if(c.pesca.stato==='attesa'&&tempo>c.pesca.t){c.pesca={stato:'abbocca',t:tempo+1.8,testo:'ABBOCCA! Tira adesso!'};dici(c,{t:'urto'});}
+      else if(c.pesca.stato==='abbocca'&&tempo>c.pesca.t)c.pesca={stato:'esito',testo:'È scappato! Prova ancora.'};
+    }
+    if(c.guida)guidaAuto(c,i,dt);
+    else if(!c.parla){
       c.h+=(i.x||0)*2.5*dt;
       var voluta=(i.y||0)*(i.corri?11:4.2); if((i.y||0)<0)voluta*=.6;
       c.v+=Math.max(-25*dt,Math.min(25*dt,voluta-c.v));
       c.s=Math.max(3,Math.min(LUNG+20,c.s+Math.cos(c.h)*c.v*dt));
-      var lim=c.s<300?10.2:12.4; c.x=Math.max(-lim,Math.min(lim,c.x+Math.sin(c.h)*c.v*dt));
+      var lim=c.s<300?10.2:12.4, mare=zonaPesca(c.s)&&riva(c.s); c.x=Math.max(-lim,Math.min(mare?mare-1:lim,c.x+Math.sin(c.h)*c.v*dt));
     }else c.v=0;
     c.passo=(c.passo+Math.abs(c.v)*dt/1.6)%1;
     var q=punto(c.s); c.p=add(add(q.p,mul(q.r,c.x)),[0,Math.abs(c.x)>LARGO+.6?-.18:0,0]);
     var vicino=null,dm=3.6;
-    abitanti.forEach(function(a){var d=Math.hypot(a.p[0]-c.p[0],a.p[2]-c.p[2]);if(d<dm){dm=d;vicino=a;}});
-    if(vicino!==c.vicino){c.vicino=vicino;dici(c,{t:'vicino',nome:vicino?vicino.nome:null});}
+    if(!c.guida)abitanti.forEach(function(a){var d=Math.hypot(a.p[0]-c.p[0],a.p[2]-c.p[2]);if(d<dm){dm=d;vicino=a;}});
+    c.vicino=vicino; aggiornaTelefono(c);
   });
 }
 function parla(c){
@@ -2302,13 +2371,14 @@ function parla(c){
 function rispondi(c,i){
   var a=c.parla; if(!a)return;
   var d=a.domande[i];
-  if(!d){c.parla=null;dici(c,{t:'dialogo',nome:null});dici(c,{t:'vicino',nome:c.vicino?c.vicino.nome:null});return;}
+  if(!d){c.parla=null;dici(c,{t:'dialogo',nome:null});return;}
   c.chiesto=d[0]; c.risposta=d[1];
   dici(c,{t:'dialogo',nome:a.nome,frase:d[1],scelte:a.domande.map(function(x){return x[0];})});
 }
 function vaiA(c,i){
-  var s=[60,470,basilica_?basilica_.s-30:2200,LUNG-230][i]; if(s===undefined)return;
-  c.parla=null; c.s=s; c.x=-9; c.h=0; c.v=0; dici(c,{t:'dialogo',nome:null});
+  var s=[62,470,basilica_?basilica_.s-30:2200,LUNG-230][i]; if(s===undefined)return;
+  c.parla=null; c.pesca=null; c.s=s; c.x=c.guida?-4:-9; if(i===0)c.x=c.guida?5:9; c.h=0; c.v=0; dici(c,{t:'dialogo',nome:null});
+  if(c.guida){c.auto.s=s;c.auto.x=c.x;c.auto.h=0;c.auto.v=0;}
 }
 function disegnaPiedi(){
   var cv=$('gl'), W=Math.round(Math.min(innerWidth*Math.min(window.devicePixelRatio||1,2),1600)*scala), H=Math.round(W*innerHeight/innerWidth);
@@ -2321,8 +2391,8 @@ function disegnaPiedi(){
     gl.uniform1f(loc.Q,ORA);gl.uniform3f(loc.P,c.p[0],c.p[1],c.p[2]);
     var fw=add(mul(q.f,Math.cos(c.h)),mul(q.r,Math.sin(c.h)));gl.uniform3f(loc.F,fw[0],fw[1],fw[2]);
     gl.uniform1f(loc.L,0);gl.uniformMatrix4fv(loc.V,false,UNO);gl.depthMask(false);disegnaMaglia(cielo,UNO);gl.depthMask(true);gl.uniform1f(loc.L,1);
-    var dietro=punto(c.s-Math.cos(c.h)*4.6), lx=Math.max(-13,Math.min(13,c.x-Math.sin(c.h)*4.6));
-    var occhio=add(add(dietro.p,mul(dietro.r,lx)),[0,2.7,0]), meta=add(add(c.p,mul(fw,3)),[0,1.25,0]);
+    var lungi=c.guida?8.5:4.6, dietro=punto(c.s-Math.cos(c.h)*lungi), lx=Math.max(-13,Math.min(13,c.x-Math.sin(c.h)*lungi));
+    var occhio=add(add(dietro.p,mul(dietro.r,lx)),[0,c.guida?4.2:2.7,0]), meta=add(add(c.p,mul(fw,c.guida?5:3)),[0,1.25,0]);
     /* mentre si parla si guarda di lato, così si vedono tutti e due */
     if(c.parla){var mz=mul(add(c.p,c.parla.p),.5), di=[-fw[2],0,fw[0]]; occhio=add(add(mz,mul(di,3.6)),add(mul(fw,-1.6),[0,2.1,0])); meta=add(mz,[0,.85,0]);}
     gl.uniform3f(loc.E,occhio[0],occhio[1],occhio[2]);gl.uniform1f(loc.O,onda());gl.uniform1f(loc.W,T%1000);gl.uniform1f(loc.T,T%1000);
@@ -2334,25 +2404,32 @@ function disegnaPiedi(){
       disegnaMaglia(dx*dx+dz*dz<vicino*vicino?k[0]:k[1],UNO);});
     gl.enable(gl.BLEND);gl.depthMask(false);gl.uniform1f(loc.L,0);gl.uniform1f(loc.A,ORA===2?.18:.4);
     ombreMondo.forEach(function(m){if(siVede(m.c,VV,occhio,scala<.65?110:190))disegnaMaglia(m,UNO);});
-    camminatori.concat(abitanti).forEach(function(p){disegnaMaglia(ombra,[.3,0,0,0,0,1,0,0,0,0,.14,0,p.p[0],p.p[1]+.02,p.p[2],1]);});
+    camminatori.filter(function(p){return !p.guida;}).concat(abitanti.filter(function(a){return !a.casa;})).forEach(function(p){disegnaMaglia(ombra,[.3,0,0,0,0,1,0,0,0,0,.14,0,p.p[0],p.p[1]+.02,p.p[2],1]);});
     gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(loc.L,1);gl.uniform1f(loc.A,1);
     disegnaGente(c); disegnaPorto(occhio,T); disegnaGabbiani(occhio,T);
     abitanti.forEach(function(a){
       if(Math.hypot(a.p[0]-c.p[0],a.p[2]-c.p[2])>90)return;
       var d=sub(c.p,a.p); if(Math.hypot(d[0],d[2])>5)d=a.verso;
-      disegnaMaglia(modPiedi[a.n].fermo,posto(a.p[0],a.p[1],a.p[2],d[0],d[2]));
+      if(!a.casa)disegnaMaglia(modPiedi[a.n].fermo,posto(a.p[0],a.p[1],a.p[2],d[0],d[2]));
       if(c.parla!==a)disegnaMaglia(modSegno,posto(a.p[0],a.p[1]+2.45+Math.sin(T*3)*.08,a.p[2],Math.sin(T*2),Math.cos(T*2)));
     });
     camminatori.forEach(function(p){
+      var A=p.auto, ra=punto(A.s), da=add(mul(ra.f,Math.cos(A.h)),mul(ra.r,Math.sin(A.h))), pa=add(ra.p,mul(ra.r,A.x));
+      disegnaMaglia(p.guida?p.pieno:p.modello,posto(pa[0],pa[1],pa[2],da[0],da[2]));
+      if(p.guida)return;
       var r=punto(p.s), d=add(mul(r.f,Math.cos(p.h)),mul(r.r,Math.sin(p.h))), m=modPiedi[p.n];
+      if(p.pesca){var M=posto(p.p[0],p.p[1],p.p[2],d[0],d[2]);disegnaMaglia(modCanna,M);
+        disegnaMaglia(modSugaro,posto(p.p[0]+d[0]*4.6,p.p[1]+(p.pesca.stato==='abbocca'?-.12+Math.sin(T*22)*.08:Math.sin(T*2)*.03),p.p[2]+d[2]*4.6,0,1));}
       disegnaMaglia(Math.abs(p.v)>.3?m.passi[Math.floor(p.passo*8)%8]:m.fermo,posto(p.p[0],p.p[1],p.p[2],d[0],d[2]));
     });
     var h=$('hud').children[i];
     if(h){
-      h.querySelector('.zona').textContent=c.parla?'':c.vicino?'Premi PARLA: '+c.vicino.nome:negozioVicino(c.s)||zona(c.s);
+      var az=azione(c);
+      h.querySelector('.zona').textContent=c.parla?'':c.guida?Math.round(Math.abs(c.v)*3.6)+' km/h · '+(negozioVicino(c.s)||(c.s>LUNG-260?'Porto: qui puoi parcheggiare':zona(c.s))):c.vicino?'Premi '+az+': '+c.vicino.nome:az==='PESCA'?'Qui si può pescare: premi PESCA':negozioVicino(c.s)||zona(c.s);
       h.querySelector('.fps').textContent=fps?fps+' fps':'';
-      var f=h.querySelector('.fumetto');f.className='fumetto'+(c.parla?'':' hide');
+      var f=h.querySelector('.fumetto');f.className='fumetto'+(c.parla||c.pesca?'':' hide');
       if(c.parla){f.querySelector('b').textContent=c.parla.nome;f.querySelector('p').textContent=c.risposta;f.querySelector('i').textContent=c.chiesto?'Tu: '+c.chiesto:'';}
+      else if(c.pesca){f.querySelector('b').textContent='Pesca al porto';f.querySelector('p').textContent=c.pesca.testo;f.querySelector('i').textContent='';}
     }
   });
 }
@@ -2362,7 +2439,7 @@ function chiudiPiedi(){clearInterval(timerPiedi);var p=$('piedi');if(p)p.parentN
 function guidaPiedi(){
   chiudiPiedi(); document.body.className=''; $('pad').className='hide'; $('guida').className='hide';
   var d=document.createElement('div');d.id='piedi';
-  d.innerHTML='<div id="dico"></div><div id="luoghi"></div><div id="croce"><button data-y="1" style="grid-area:su">▲</button><button data-x="-1" style="grid-area:sx">◀</button><button data-x="1" style="grid-area:dx">▶</button><button data-y="-1" style="grid-area:giu">▼</button></div><div id="azioni"><button id="bParla" class="oro" disabled>PARLA</button><button id="bCorri">CORRI</button></div><button id="bEsci">Esci dalla passeggiata</button>';
+  d.innerHTML='<div id="dico"></div><div id="luoghi"></div><div id="croce"><button data-y="1" style="grid-area:su">▲</button><button data-x="-1" style="grid-area:sx">◀</button><button data-x="1" style="grid-area:dx">▶</button><button data-y="-1" style="grid-area:giu">▼</button></div><div id="azioni"><button id="bParla" class="oro" disabled>PARLA</button><button id="bCorri">CORRI</button></div><button id="bAuto">🚗 Sali in macchina</button><button id="bEsci">Esci dalla passeggiata</button>';
   document.body.appendChild(d);
   passi={x:0,y:0,corri:false};
   function tieni(b,si,no){b.addEventListener('pointerdown',function(e){e.preventDefault();if(b.setPointerCapture)b.setPointerCapture(e.pointerId);si();invia({t:'piedi',x:passi.x,y:passi.y,c:passi.corri});});
@@ -2371,8 +2448,9 @@ function guidaPiedi(){
   Array.prototype.forEach.call(d.querySelectorAll('#croce button'),function(b){var k=b.dataset.x?'x':'y',v=+b.dataset[k];tieni(b,function(){passi[k]=v;},function(){passi[k]=0;});});
   tieni($('bCorri'),function(){passi.corri=true;},function(){passi.corri=false;});
   $('bParla').onclick=function(){invia({t:'parla'});};
+  $('bAuto').onclick=function(){invia({t:'auto'});};
   $('bEsci').onclick=function(){invia({t:'esci'});};
-  ['Via Piemonte','Negozi','Basilica','Porto'].forEach(function(n,i){var b=document.createElement('button');b.textContent=n;b.onclick=function(){invia({t:'vai',i:i});};$('luoghi').appendChild(b);});
+  ['Casa','Negozi','Basilica','Porto'].forEach(function(n,i){var b=document.createElement('button');b.textContent=n;b.onclick=function(){invia({t:'vai',i:i});};$('luoghi').appendChild(b);});
   if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});
   timerPiedi=setInterval(function(){invia({t:'piedi',x:passi.x,y:passi.y,c:passi.corri});},100);
 }
@@ -2390,7 +2468,7 @@ window.addEventListener('keyup',function(e){tasti[e.key]=false;});
 window.addEventListener('keydown',function(e){
   if(fase!=='passeggio')return;
   if(e.key==='Escape'||e.key==='Backspace'){e.preventDefault();nuovaSala();return;}
-  if(prova&&camminatori[0]){if(e.key==='Enter')parla(camminatori[0]);if(/^[1-4]$/.test(e.key))rispondi(camminatori[0],+e.key-1);}
+  if(prova&&camminatori[0]){if(e.key==='Enter')premiAzione(camminatori[0]);if(e.key==='m')saliScendi(camminatori[0]);if(/^[1-4]$/.test(e.key))rispondi(camminatori[0],+e.key-1);}
 });
 preparaScena();
 var q=new URLSearchParams(location.search);
