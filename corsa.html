@@ -141,6 +141,7 @@ tr.vero td{background:#f5c542;color:#111;font-weight:bold}
 #piedi.parla #modi,#piedi.parla #volantino,#piedi.parla #aiuto{display:none!important}
 #dico p{font-size:19px;margin:8px 0}
 #dico{display:grid;grid-template-columns:1fr 1fr;gap:6px}#dico b,#dico p{grid-column:1/-1}#dico button{width:100%;padding:11px 6px;touch-action:manipulation}#dico button.oro{grid-column:1/-1}
+#scrivi{grid-column:1/-1;display:flex;gap:6px}#scrivi input{flex:1;min-width:0;font-size:19px;padding:10px 12px;border-radius:12px;border:3px solid #f5c542;background:#fff;color:#14202e;user-select:text;-webkit-user-select:text;touch-action:manipulation}#dico #scrivi button{width:auto;padding:8px 18px;background:#2f8f4e;color:#fff}
 #piedi.parla #croce,#piedi.parla #azioni,#piedi.parla #luoghi{display:none}
 </style>
 </head>
@@ -2305,6 +2306,7 @@ function messaggio(c,m){
     if(m.t==='parla')premiAzione(c);
     if(m.t==='auto')saliScendi(c);
     if(m.t==='scelta')rispondi(c,m.i|0);
+    if(m.t==='scrivi')scrivi_(c,m.s);
     if(m.t==='vai')vaiA(c,m.i|0);
     if(m.t==='esci')nuovaSala();
   }
@@ -2868,6 +2870,79 @@ function rispondi(c,i){
   c.chiesto=d[0]; c.risposta=typeof d[1]==='function'?d[1](c):d[1];
   dici(c,{t:'dialogo',nome:a.nome,frase:c.risposta,scelte:c.domande.map(function(x){return x[0];})});
 }
+/* ---- la barra "scrivi quello che vuoi": si cercano le parole conosciute nella frase ---- */
+function pulisci(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9+*\/:.,-]+/g,' ').trim();}
+function negozioDetto(t){
+  var chiavi=[['punti','virgole','cartoler','quadern','penn'],['granai','turrismarket','market','supermerc','spesa','pane'],['nuova shopping','bazar','giocattol'],['galleria'],['mellow'],['margo','concept'],['frama'],['extra'],['cristallo','pasticcer','dolc','pastin']];
+  if(/\bbar\b|caffe|gelato/.test(t)&&!/galleria|cristallo/.test(t))return [3,8];
+  if(/vestit|abbigliament|magliett|scarp|boutique|\bmoda\b/.test(t))return [5,6,7];
+  for(var i=0;i<chiavi.length;i++)if(chiavi[i].some(function(k){return t.indexOf(k)>=0;}))return [i];
+  return null;
+}
+function doveSta(c,quali){
+  var o=null; negozi.forEach(function(n){if(quali.indexOf(n.i)>=0&&(!o||Math.abs(n.s-c.s)<Math.abs(o.s-c.s)))o=n;});
+  if(!o)return 'Mi sa che qui vicino non c\'è.';
+  var q=punto(o.s), lato=dot(sub([o.x,q.p[1],o.z],q.p),q.r)>0?'destra':'sinistra', d=o.s-c.s;
+  return NEGOZI[o.i][0]+': '+(Math.abs(d)<40?'è qui accanto':'è circa '+metri(d)+' '+verso_(d))+'. Guardando verso il porto è sulla '+lato+'.';
+}
+function versoLuogo(c,nome,s){var d=s-c.s;return Math.abs(d)<60?'Sei già arrivato: '+nome+' è proprio qui!':'Per '+nome+' vai '+verso_(d)+': sono circa '+metri(d)+'.';}
+function rispostaLibera(c,testo){
+  var a=c.parla, t=' '+pulisci(testo)+' ', bimbo=!!(a.bimbo||a.gruppo), io=a.nome.split(' · ')[0].split(',')[0];
+  function ha(r){return r.test(t);}
+  var chiedeDove=ha(/ dove|come (si )?(arriv|va a|faccio)|strada|indicazion|quanto (e )?lontan|cerco |portami/);
+  var conto=t.match(/ (\d{1,6}) ?(\+|-|\*|x|per|piu|meno|:|\/|diviso) ?(\d{1,6}) /);
+  if(conto){var x=+conto[1],y=+conto[3],op=conto[2],r=/\+|piu/.test(op)?x+y:/-|meno/.test(op)?x-y:/\*|x|per/.test(op)?x*y:y?x/y:null;
+    return r===null?'Dividere per zero? Nemmeno a scuola ci riuscivo!':'Fa '+String(Math.round(r*100)/100).replace('.',',')+'. Almeno spero!';}
+  if(ha(/aiuto|mi sono pers|non so dove/))return 'Tranquillo! Dimmi dove vuoi andare: casa, un negozio, San Gavino o il porto. Oppure usa i pulsanti in alto per arrivarci subito.';
+  if(ha(/stupid|scem|brutt|idiot|cretin|cacca|parolacc|vaffa|cazz|merd|stronz|odio/))return 'Ehi, con le buone maniere si va più lontano. Riproviamo?';
+  if(ha(/trist|piang|mi sento sol|sto male|paura|preoccupat|arrabbiat|annoio|noia/))return bimbo?'Mi dispiace! Vieni a giocare con noi. E se è una cosa seria, dillo alla mamma o al papà.':'Mi dispiace. Se ti va, parlane con qualcuno a cui vuoi bene. Intanto facciamo due passi fino al mare?';
+  if(ha(/buon anno|capodanno|anno nuovo/))return 'Buon anno anche a te! Che ti porti tante belle corse.';
+  if(ha(/natale|befana|regal/))return 'Le feste a Porto Torres sono belle: luci, dolci e tutti in giro. E per la Befana si aspettano le calze!';
+  if(ha(/compleanno|auguri/))return 'Tantissimi auguri! Ti meriti una pastina da Cristallo.';
+  if(ha(/aeroporto|alghero|aereo|volare|pilot|treno|stazione|ferrovi/))return 'La stazione, il treno e l\'aereo per Alghero sarebbero un bel viaggio... ma in questo gioco per ora non ci sono.';
+  if(ha(/come ti chiami|il tuo nome|chi sei/))return a.gruppo?'Siamo i bambini dell\'aquilone!':/^Da /.test(io)?'Chiamami pure come vuoi: lavoro da '+io.slice(3)+'.':'Sono '+io+'. Piacere di conoscerti!';
+  if(ha(/quanti anni hai|che eta/))return bimbo?'Ho otto anni, quasi nove!':'Eh, certe cose non si chiedono! Diciamo abbastanza.';
+  if(ha(/mi chiamo |sono [a-z]+ $/)){var m=t.match(/(?:mi chiamo|sono) ([a-z]{2,14}) /);if(m&&/chiamo/.test(t))return 'Piacere, '+m[1].charAt(0).toUpperCase()+m[1].slice(1)+'! Io sono '+io+'.';}
+  if(ha(/che or[ae]|che ore/)){var h=new Date();return 'Sono le '+h.getHours()+' e '+('0'+h.getMinutes()).slice(-2)+'.';}
+  if(ha(/che giorno|che data|oggi e /))return 'Oggi è '+new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})+'.';
+  var n=ha(/mi piace|che bell|la tua|il tuo|le tue|i tuoi/)?null:negozioDetto(t); if(n)return doveSta(c,n);
+  if(ha(/ torre|aragonese| porto |banchina|traghett|nave|barc[ah]/))return chiedeDove?versoLuogo(c,'il porto con la Torre Aragonese',LUNG-60):ha(/torre|aragonese/)?'La Torre Aragonese è del Trecento: sorvegliava il porto. Da lì il mare è bellissimo.':'Dal porto partono i traghetti, per esempio per Genova e Barcellona.';
+  if(ha(/basilica|gavino|chiesa|proto|gianuario/))return chiedeDove?versoLuogo(c,'la Basilica di San Gavino',basilica_?basilica_.s:2200):'San Gavino è la più grande chiesa romanica della Sardegna, dell\'XI secolo. Ha due absidi e nessuna vera facciata.';
+  if(ha(/ casa |via piemonte|satellite/))return chiedeDove?versoLuogo(c,'via Piemonte, al Satellite',62):ha(/dove (abiti|vivi)|tua casa|abiti/)?'Abito qui vicino. Se vedi il bucato steso, è il mio!':'Casa dolce casa. Se vuoi tornarci, c\'è il pulsante Casa in alto.';
+  if(ha(/negozi|comprare|shopping/))return doveNegozio(c);
+  if(chiedeDove&&ha(/vai|andando|diretto/))return doveVai(c);
+  if(ha(/macchina|auto |guid|corsa|gara|veloce|campionat/))return ha(/corsa|gara|campionat|vinc/)?'Le gare passano proprio di qui! Per farne una torna al menu e scegli Corsa o Campionato.':laTuaAuto(c);
+  if(ha(/pesc[aio]|amo |canna/))return 'Vai in banchina, al porto: vicino all\'acqua compare il pulsante per pescare. Orate, muggini... o scarponi!';
+  if(ha(/asinara|asinell/))return 'L\'Asinara è qui di fronte: parco nazionale, con gli asinelli bianchi.';
+  if(ha(/mare|spiaggia|nuot|bagno|balai/))return 'Il nostro mare è una meraviglia. A Balai c\'è la chiesetta sopra la scogliera.';
+  if(ha(/porto torres|citta|storia|roman|turris|sardegna/))return VARIE[2][1](c);
+  if(ha(/che tempo|piove|sole|vento|maestrale|freddo|caldo/))return VARIE[3][1](c);
+  if(ha(/mangi|cibo|fame|pranzo|cena|pizza|culurgion|malloredd|porceddu|seadas|cucin/))return ha(/pizza/)?'La pizza è sempre una buona idea!':aCaso(['Due malloreddus al sugo di salsiccia e passa la paura.','Io vado matto per le seadas col miele.','Culurgiones fatti in casa: non c\'è paragone.']);
+  if(ha(/aquilone|gioc|divert/))return bimbo?'Sì, giochiamo! Prendi l\'aquilone... piano!':'Qui i bambini fanno volare l\'aquilone. Guardali, sono bravissimi.';
+  if(ha(/calcio|squadra|torres|cagliari|pallone/))return 'Qui si parla tanto di Torres e di Cagliari. Meglio non farmi scegliere, o litighiamo!';
+  if(ha(/ cane|gatto|animal/))return 'Mi piacciono tanto. C\'è un gatto del porto che sa sempre quando rientrano i pescatori.';
+  if(ha(/scuola|compiti|maestr|studi/))return bimbo?'Adesso sono in vacanza, niente compiti!':'La scuola serve, anche se a volte pesa. Forza!';
+  if(ha(/lavor|che fai|cosa fai|che mestiere/))return a.passante||a.gruppo?doveVai(c):'Sto qui tutto il giorno a lavorare e a salutare chi passa. Non mi annoio mai!';
+  if(ha(/mamma|papa|genitor|famiglia|figli|nonn/))return bimbo?'La mamma e il papà mi guardano dal terrazzo!':'La famiglia è la cosa più bella. I miei stanno bene, grazie!';
+  if(ha(/barzelletta|fammi ridere|scherzo|divertente/))return aCaso(['Qual è il colmo per un marinaio? Avere un nodo alla gola.','Cosa fa un pesce al computer? Naviga.','Perché il libro di matematica è triste? Ha troppi problemi.']);
+  if(ha(/colore preferit|che colore/))return 'Il blu del mare di Porto Torres.';
+  if(ha(/canzone|music|cant/))return 'Canto solo sotto la doccia, per il bene di tutti.';
+  if(ha(/bell[oaie]|brav[oaie]|simpatic|gentil|ti voglio bene|mi piac|complimenti/))return 'Ma grazie, che gentile! Mi hai messo di buon umore.';
+  if(ha(/grazie/))return 'Figurati, è un piacere!';
+  if(ha(/come (va|stai)|tutto bene|come te la passi/))return VARIE[0][1](c);
+  if(ha(/ (ciao|salve|buongiorno|buonasera|buonanotte|ehi|hey|hola) /))return aCaso(['Ciao! Che piacere.','Salve! Dimmi tutto.','Ehilà! Come va?']);
+  if(ha(/scusa/))return 'Ma figurati, nessun problema.';
+  if(ha(/^ (si|va bene|ok|certo|d accordo) /))return 'Benissimo, siamo d\'accordo!';
+  if(ha(/^ no /))return 'Va bene, come non detto!';
+  return aCaso(['Mmm, questa non la so. Chiedimi di un negozio, di San Gavino, del porto o di cosa mangiare!','Interessante! Io però me ne intendo di Porto Torres: chiedimi qualcosa della città.','Non ho capito bene. Prova con parole semplici, per esempio: dov\'è il bar?']);
+}
+function scrivi_(c,testo){
+  var a=c.parla; testo=String(testo||'').trim().slice(0,80); if(!a||!testo)return;
+  c.chiesto=testo;
+  if(/^ ?(ciao ciao|arrivederci|a presto|addio|ci vediamo)\b/.test(pulisci(testo))){c.parla=null;dici(c,{t:'dialogo',nome:null});return;}
+  c.risposta=rispostaLibera(c,testo);
+  dici(c,{t:'dialogo',nome:a.nome,frase:c.risposta,scelte:c.domande.map(function(x){return x[0];})});
+}
 function vaiA(c,i){
   var s=[62,470,basilica_?basilica_.s-30:2200,LUNG-185][i]; if(s===undefined)return;
   c.parla=null; c.pesca=null; c.v=0; dici(c,{t:'dialogo',nome:null});
@@ -2987,10 +3062,22 @@ function guidaPiedi(){
   if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});
   timerPiedi=setInterval(function(){vestiPiedi();mandaPiedi();},60);
 }
+var barra=null;
+function barraScrivi(){
+  if(barra)return barra;
+  barra=document.createElement('form');barra.id='scrivi';barra.autocomplete='off';
+  barra.innerHTML='<input type="text" maxlength="80" enterkeyhint="send" placeholder="Scrivi quello che vuoi..."><button type="submit">Invia</button>';
+  barra.onsubmit=function(e){e.preventDefault();var i=barra.firstChild,t=i.value.trim();if(!t)return;invia({t:'scrivi',s:t});i.value='';i.blur();};
+  return barra;
+}
 function dialogoTelefono(m){
-  var d=$('dico'); if(!d)return; d.innerHTML=''; $('piedi').className=m.nome?'parla':'';vestiPiedi();
-  if(!m.nome)return;
-  var b=document.createElement('b'),p=document.createElement('p');b.textContent=m.nome;p.textContent=m.frase;d.appendChild(b);d.appendChild(p);
+  var d=$('dico'); if(!d)return; $('piedi').className=m.nome?'parla':'';vestiPiedi();
+  if(!m.nome){d.innerHTML='';barra=null;return;}
+  /* si cambia tutto tranne la barra, altrimenti la tastiera si chiude */
+  var f=barraScrivi(); if(f.parentNode!==d){d.innerHTML='';d.appendChild(f);}
+  while(d.firstChild!==f)d.removeChild(d.firstChild);
+  while(d.lastChild!==f)d.removeChild(d.lastChild);
+  var b=document.createElement('b'),p=document.createElement('p');b.textContent=m.nome;p.textContent=m.frase;d.insertBefore(b,f);d.insertBefore(p,f);
   m.scelte.concat(['Ciao, a presto!']).forEach(function(t,i){var k=document.createElement('button');k.textContent=t;if(i===m.scelte.length)k.className='oro';k.onclick=function(){invia({t:'scelta',i:i});};d.appendChild(k);});
 }
 
