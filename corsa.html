@@ -140,7 +140,7 @@ tr.vero td{background:#f5c542;color:#111;font-weight:bold}
 #piedi.auto #bAuto,#piedi.auto #bEsci{display:inline-block}
 #piedi.parla #modi,#piedi.parla #volantino,#piedi.parla #aiuto{display:none!important}
 #dico p{font-size:19px;margin:8px 0}
-#dico button{display:block;width:100%;padding:12px;touch-action:manipulation}
+#dico{display:grid;grid-template-columns:1fr 1fr;gap:6px}#dico b,#dico p{grid-column:1/-1}#dico button{width:100%;padding:11px 6px;touch-action:manipulation}#dico button.oro{grid-column:1/-1}
 #piedi.parla #croce,#piedi.parla #azioni,#piedi.parla #luoghi{display:none}
 </style>
 </head>
@@ -952,44 +952,46 @@ function volto(v,P,o){
     toppa([[-.03,-.082],[0,-.085],[.03,-.082],[.013,-.096],[-.013,-.096]],.004,mul(rosso,1.15));
   }
   /* ---- capelli ---- */
-  function ciocca(a,b,r0,r1,col){MAT=11;tubo(v,a,b,r0,r1,col,o.semplice?4:6);MAT=0;}
-  var LA=o.semplice?3:6, LO=o.semplice?7:12;
-  if(st!==8){ sfera(v,Q(0,.045,-.024),.134,.132,.148,capelli,LA,LO); sfera(v,Q(0,-.005,-.056),.122,.11,.1,capelli,o.semplice?3:4,o.semplice?6:9);
-    /* attaccatura sulla fronte */
-    busto(v,Q,[[.078,.129,.141,-.006],[.11,.123,.141,-.01],[.142,.097,.115,-.014],[.176,.012,.014,-.018]],capelli,o.semplice?7:14); }
-  if(st===3||st===6||st===9){MAT=11;sfera(v,Q(0,st===6?-.02:-.1,-.078),.135,st===6?.13:.23,.07,capelli,LA,LO);MAT=0;}
+  function ciocca(a,b,r0,r1,col){tubo(v,a,b,r0,r1,col,o.semplice?5:10);}
+  if(st!==8){
+    /* fin dove scendono: coppie [angolo dal davanti, altezza] */
+    var B={0:[[0,.11],[.8,.098],[1.25,.035],[1.9,.02],[2.4,-.045],[3.15,-.065]],
+      3:[[0,.118],[.5,.1],[.95,.05],[1.3,-.2],[2,-.31],[3.15,-.34]],
+      4:[[0,.112],[.8,.095],[1.3,.03],[2.2,-.03],[3.15,-.045]],
+      6:[[0,.064],[.72,.064],[1.05,-.1],[1.6,-.14],[3.15,-.125]],
+      9:[[0,.062],[.68,.062],[1.02,-.12],[1.4,-.27],[2.2,-.3],[3.15,-.32]]};
+    var bordo=B[st]||(st===5||st===7?B[4]:B[0]), lungo=st===3||st===9, pari=st===6||lungo;
+    var NA=o.semplice?14:32, NB=o.semplice?5:12;
+    var giu=function(an){var x=Math.abs(an),i=0;while(i<bordo.length-2&&x>bordo[i+1][0])i++;var p=bordo[i],q=bordo[i+1],t=Math.max(0,Math.min(1,(x-p[0])/(q[0]-p[0])));return p[1]+(q[1]-p[1])*t;};
+    var punta=function(i,j){var an=-Math.PI+i/NA*Math.PI*2, basso=giu(an), alto=.194, u=j/NB;
+      /* più fitti in cima, dove la testa curva */
+      var y=alto-(alto-basso)*Math.pow(u,1.25), d=(y-.022)/.172, f=d>0?Math.sqrt(Math.max(0,1-d*d)):pari?1+Math.min(.16,-d*.09):Math.max(.72,1+d*.22);
+      var onda=1+.018*Math.sin(an*11)*Math.min(1,u*2)+(st===0||st===1?.02*Math.sin(an*7+u*9):0);
+      var sx=Math.sin(an),cz=Math.cos(an), rx=.14*f*onda, rz=(cz>0?.153:.158)*f*onda;
+      /* ciuffo: la stessa calotta si alza davanti */
+      if(st===1)y+=.068*Math.max(0,Math.cos(an-.5))*Math.sin(Math.PI*Math.min(1,u*1.15));
+      return {p:Q(sx*rx,y,-.012+cz*rz), n:sub(Q(sx/.14*Math.max(.15,f),d>0?d/.17:.6,cz/.155*Math.max(.15,f)),Q(0,0,0)),
+        c:mul(capelli,(.93+.11*Math.sin(an*13+u*2)+.07*Math.sin(an*29))*(1.08-.2*u)), m:pari?10.6+.3*Math.max(0,Math.min(1,(-.09-y)/.22)):0};};
+    var giro_=[];for(var i=0;i<=NA;i++){giro_.push([]);for(var j=0;j<=NB;j++)giro_[i].push(punta(i,j));}
+    for(var i=0;i<NA;i++)for(var j=0;j<NB;j++)[giro_[i][j],giro_[i+1][j],giro_[i+1][j+1],giro_[i][j],giro_[i+1][j+1],giro_[i][j+1]].forEach(function(q){MAT=q.m;ver(v,q.p,q.n,q.c);});
+    MAT=0;
+  }
   if(o.cappello)return;
-  if(st===0){ /* corti, con ciuffi */
-    if(!o.semplice)for(var i=-3;i<=3;i++)ciocca(Q(i*.026,.142,.02),Q(i*.031,.128,.103),.016,.004,i%2?capelli:sc);
-  } else if(st===1){ /* ciuffo di lato */
-    ciocca(Q(-.08,.14,.07),Q(.02,.195,.11),.04,.035,capelli);ciocca(Q(.02,.195,.11),Q(.11,.12,.09),.035,.008,capelli);
-    if(!o.semplice)ciocca(Q(-.07,.13,.1),Q(.08,.155,.125),.024,.006,sc);
+  var ell=function(a,b,c,rx,ry,rz,col){sfera(v,Q(a,b,c),rx,ry,rz,col,o.semplice?3:7,o.semplice?6:12);};
+  if(st===8){ /* pelato: si chiude la cima della testa */
+    sfera(v,Q(0,.098,-.013),.11,.074,.125,pelle,o.semplice?3:6,o.semplice?7:14);
   } else if(st===2){ /* ricci */
-    MAT=11;for(var j=0;j<(o.semplice?8:26);j++){var a=j*2.4,h=1-(j%13)/13*1.1,r=Math.sqrt(Math.max(0,1-h*h*.6));
-      var cz=Math.sin(a)*r*.145-.035; if(cz>.07&&h<.55)cz=-cz;
-      sfera(v,Q(Math.cos(a)*r*.132,.045+h*.13,cz),.042,.04,.042,j%3?capelli:sc,3,5);}MAT=0;
-  } else if(st===3){ /* lunghi e lisci */
-    var num=o.semplice?5:17;for(var i=0;i<num;i++){var a=Math.PI*(1.0+i/(num-1)),cx=Math.cos(a)*.115,cz=Math.sin(a)*.115-.02;
-      ciocca(Q(cx,.07,cz),Q(cx*1.18,-.13,cz*1.13-.01),.026,.025,i%3?capelli:sc);ciocca(Q(cx*1.18,-.13,cz*1.13-.01),Q(cx*(i%2?.98:1.1),-.34-(i%3)*.02,cz*1.04-.015),.025,.004,i%3?capelli:sc);}
-    ciocca(Q(-.03,.155,.09),Q(-.13,.04,.085),.036,.014,capelli);ciocca(Q(-.03,.155,.09),Q(.125,.06,.075),.036,.012,capelli);
+    MAT=0;for(var j=0;j<(o.semplice?10:44);j++){var a=j*2.4,h=1-(j%15)/15*1.15,r=Math.sqrt(Math.max(0,1-h*h*.6));
+      var cz=Math.sin(a)*r*.152-.02; if(cz>.07&&h<.55)cz=-cz;
+      sfera(v,Q(Math.cos(a)*r*.14,.045+h*.14,cz),.038,.036,.038,j%3?capelli:sc,o.semplice?3:4,o.semplice?5:7);}
   } else if(st===4){ /* coda alta */
-    sfera(v,Q(0,.085,-.165),.04,.045,.04,rgb('#e63946'),3,6);
-    ciocca(Q(0,.09,-.17),Q(0,.02,-.25),.045,.066,capelli);ciocca(Q(0,.02,-.25),Q(.015,-.12,-.235),.066,.042,capelli);ciocca(Q(.015,-.12,-.235),Q(0,-.27,-.19),.042,.006,sc);
-    ciocca(Q(-.05,.15,.08),Q(.1,.1,.105),.032,.008,capelli);
+    sfera(v,Q(0,.095,-.165),.042,.045,.042,rgb('#e63946'),3,8);
+    ciocca(Q(0,.095,-.17),Q(0,.03,-.245),.038,.062,capelli);ell(0,.03,-.245,.062,.06,.056,capelli);ciocca(Q(0,.03,-.245),Q(0,-.12,-.235),.062,.042,capelli);ell(0,-.12,-.235,.042,.042,.038,capelli);ciocca(Q(0,-.12,-.235),Q(0,-.27,-.195),.042,.004,sc);
   } else if(st===5){ /* chignon */
-    sfera(v,Q(0,.15,-.095),.082,.074,.082,capelli,LA,LO); sfera(v,Q(0,.13,-.092),.085,.018,.085,rgb('#8e5bd1'),3,8);
-    [-1,1].forEach(function(k){ciocca(Q(k*.11,.07,.06),Q(k*.128,-.09,.055),.014,.004,sc);});
-  } else if(st===6){ /* caschetto con frangia */
-    var num=o.semplice?5:15;for(var i=0;i<num;i++){var a=Math.PI*(.93+1.14*i/(num-1)),cx=Math.cos(a)*.12,cz=Math.sin(a)*.12-.018;ciocca(Q(cx,.08,cz),Q(cx*1.13,-.075,cz*1.1),.027,.03,i%3?capelli:sc);ciocca(Q(cx*1.13,-.075,cz*1.1),Q(cx*.98,-.135,cz*.98),.03,.008,i%3?capelli:sc);}
-    for(var i=-3;i<=3;i++)ciocca(Q(i*.026,.15,.075),Q(i*.033,.075,liv(i*.033)+.006),.023,.012,capelli);
-  } else if(st===9){ /* lunghi con la frangia piena */
-    var num=o.semplice?5:15;for(var i=0;i<num;i++){var a=Math.PI*(1.0+i/(num-1)),cx=Math.cos(a)*.117,cz=Math.sin(a)*.117-.02;
-      ciocca(Q(cx,.07,cz),Q(cx*1.16,-.14,cz*1.12-.01),.027,.026,i%3?capelli:sc);ciocca(Q(cx*1.16,-.14,cz*1.12-.01),Q(cx*1.05,-.3,cz*1.04-.015),.026,.006,i%3?capelli:sc);}
-    for(var i=-4;i<=4;i++)ciocca(Q(i*.022,.158,.072),Q(i*.027,.052,liv(i*.027)+.008),.022,.014,i%3?capelli:sc);
+    sfera(v,Q(0,.17,-.095),.082,.074,.082,capelli,o.semplice?3:8,o.semplice?7:14); sfera(v,Q(0,.15,-.09),.087,.017,.087,rgb('#8e5bd1'),3,12);
   } else if(st===7){ /* due trecce */
-    [-1,1].forEach(function(k){MAT=11;for(var j=0;j<6;j++)sfera(v,Q(k*(.115+j*.006),-.05-j*.055,-.035+j*.008),.036-j*.002,.038,.036-j*.002,j%2?capelli:sc,o.semplice?2:3,o.semplice?4:6);
-      sfera(v,Q(k*.155,-.385,.018),.02,.02,.02,rgb('#e63946'),2,5);MAT=0;});
-    ciocca(Q(0,.16,.09),Q(-.115,.07,.085),.032,.01,capelli);ciocca(Q(0,.16,.09),Q(.115,.07,.085),.032,.01,capelli);
+    [-1,1].forEach(function(k){for(var j=0;j<7;j++)sfera(v,Q(k*(.125+j*.006),-.03-j*.052,-.035+j*.008),.038-j*.002,.04,.038-j*.002,j%2?capelli:sc,o.semplice?3:5,o.semplice?5:9);
+      sfera(v,Q(k*.167,-.392,.02),.021,.02,.021,rgb('#e63946'),2,6);});
   }
 }
 /* posa: fermo, appoggio, esulta, oppure il momento del passo (0..1). semplice=vista da lontano, bimbo=più piccolo */
@@ -1403,7 +1405,7 @@ function initGL(){
   if(!gl)return false;
   function sh(t,src){var s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s;}
   prog=gl.createProgram();
-  gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec3 p,n,c;uniform mat4 M,V;uniform float O,W;varying vec3 col,nn,wp;varying float d,sch;void main(){vec4 w=M*vec4(p,1.);sch=0.;float l=length(n);if(l>4.5&&l<5.5){float a=sin(w.x*.33+W*2.)*.6+sin(w.z*.41+W*1.7+w.x*.11)*.4;w.y+=a*O;sch=smoothstep(.45,.95,a)*min(O*5.,1.);}if(l>10.5&&l<11.5){w.x+=sin(W*5.+w.y*11.+w.z*2.)*.022;w.z+=sin(W*4.3+w.y*8.+w.x)*.02;}wp=w.xyz;nn=mat3(M)*n;col=c;gl_Position=V*w;d=gl_Position.w;}'));
+  gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec3 p,n,c;uniform mat4 M,V;uniform float O,W;varying vec3 col,nn,wp;varying float d,sch;void main(){vec4 w=M*vec4(p,1.);sch=0.;float l=length(n);if(l>4.5&&l<5.5){float a=sin(w.x*.33+W*2.)*.6+sin(w.z*.41+W*1.7+w.x*.11)*.4;w.y+=a*O;sch=smoothstep(.45,.95,a)*min(O*5.,1.);}if(l>10.5&&l<11.5){float k=clamp((l-10.6)/.3,0.,1.);w.x+=sin(W*5.+w.y*11.+w.z*2.)*.022*k;w.z+=sin(W*4.3+w.y*8.+w.x)*.02*k;}wp=w.xyz;nn=mat3(M)*n;col=c;gl_Position=V*w;d=gl_Position.w;}'));
   gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,[
    '#ifdef GL_FRAGMENT_PRECISION_HIGH','precision highp float;','#else','precision mediump float;','#endif',
    'varying vec3 col,nn,wp;varying float d,sch;uniform float L,T,A,Q;uniform vec3 P,F;uniform vec3 E;uniform sampler2D R,Ins;',
@@ -1727,15 +1729,17 @@ function disegnaBimbi(a,T){
     disegnaMaglia(modFilo,[X[0],X[1],X[2],0,Y[0],Y[1],Y[2],0,Z[0],Z[1],Z[2],0,o[0],o[1],o[2],1]);
   });
 }
+var modFermi={};
+function fermoDi(n){var v=[];MAT=0;persona(v,0,0,0,0,n,'fermo');return maglia(v);}
 function disegnaGente(a){
   var T=performance.now()/1000, qui=a.pos||punto(a.s).p;
   function cam(n,x,z,f){var vicino=Math.hypot(x-qui[0],z-qui[2])<(scala<.65?14:30);
     return vicino?modGente[n][Math.floor(f*8)%8]:modLontani[n][Math.floor(f*4)%4];}
   passanti.forEach(function(p){
     if(Math.abs(p.a[1]-qui[2])>65||Math.abs(p.a[0]-qui[0])>65)return;
-    var dx=p.b[0]-p.a[0],dz=p.b[1]-p.a[1],len=Math.hypot(dx,dz)||1, u=(T*p.vel/len+p.n*.17)%2, v=u>1?2-u:u, verso=u>1?-1:1;
-    var x=p.a[0]+dx*v,z=p.a[1]+dz*v;
-    disegnaMaglia(p.bimbo?modPiccoli[p.n%6][Math.floor((T*p.vel/.8+p.n*.13)%1*4)%4]:cam(p.n,x,z,(T*p.vel/1.35+p.n*.13)%1),posto(x,quota(z)-.18,z,dx*verso,dz*verso));
+    var q=dovePassa(p,T), x=q.x, z=q.z;
+    if(p.fermo!==undefined){disegnaMaglia(p.bimbo?modBimbi[p.n%6].fermo:modFermi[p.n]||(modFermi[p.n]=fermoDi(p.n)),posto(x,quota(z)-.18,z,p.guarda[0],p.guarda[1]));return;}
+    disegnaMaglia(p.bimbo?modPiccoli[p.n%6][Math.floor((q.t*p.vel/.8+p.n*.13)%1*4)%4]:cam(p.n,x,z,(q.t*p.vel/1.35+p.n*.13)%1),posto(x,quota(z)-.18,z,q.dx,q.dz));
   });
   disegnaBimbi(a,T);
   oggetti.forEach(function(o){
@@ -2525,6 +2529,57 @@ function preparaAbitanti(){
   metti('Marta, marinaia',LUNG-120,-1,7,'Guarda il traghetto: esce piano piano, con tutta la calma del mondo.',[['Dove va?','Da Porto Torres si parte per il continente, per esempio per Genova, e per Barcellona.'],['Ti piace il mare?','Con il maestrale un po\' meno!']]);
   metti('Antioco, il custode',LUNG-45,-1,8,'Eccola, la Torre Aragonese. Sei arrivato fin qui a piedi?',[['Quanti anni ha?','È del Trecento: gli Aragonesi la costruirono per guardare il porto.'],['Si può salire?','Oggi no. Per ora la guardiamo da sotto, va bene?']]);
 }
+/* ---- le chiacchiere: frasi uguali per tutti, con risposte che dipendono da dove si è ---- */
+var NOMI_F=['Luisa','Chiara','Antonella','Sara','Francesca','Gavina','Valentina','Rita','Giulia','Paola','Martina','Daniela'],
+    NOMI_M=['Marco','Gianni','Davide','Paolo','Luca','Gavino','Andrea','Sergio','Matteo','Franco','Simone','Mario'];
+function aCaso(l){return l[Math.floor(Math.random()*l.length)];}
+function metri(d){return Math.max(10,Math.round(Math.abs(d)/10)*10)+' metri';}
+function verso_(d){return d>0?'avanti, andando verso il porto':'indietro, tornando verso via Piemonte';}
+function indicazioni(c){
+  var luoghi=[['la Basilica di San Gavino',basilica_?basilica_.s:2200],['il porto con la Torre Aragonese',LUNG-60],['via Piemonte, al Satellite',62]];
+  c.giroInd=((c.giroInd|0)+1)%3; var q=luoghi[c.giroInd], d=q[1]-c.s;
+  return Math.abs(d)<60?'Sei già arrivato: '+q[0]+' è proprio qui!':'Per '+q[0]+' vai '+verso_(d)+': sono circa '+metri(d)+'.';
+}
+function doveNegozio(c){
+  if(!negozi.length)return 'Qui vicino non ne conosco.';
+  c.giroNeg=((c.giroNeg===undefined?Math.floor(Math.random()*negozi.length):c.giroNeg)+1)%negozi.length;
+  var o=negozi[c.giroNeg], q=punto(o.s), lato=dot(sub([o.x,q.p[1],o.z],q.p),q.r)>0?'destra':'sinistra', d=o.s-c.s;
+  return NEGOZI[o.i][0]+'? '+(Math.abs(d)<40?'È qui accanto':'È circa '+metri(d)+' '+verso_(d))+'. Guardando verso il porto è sulla '+lato+'.';
+}
+function laTuaAuto(c){
+  var A=AUTO[c.umano.c];
+  return aCaso(['Che bella macchina! È la '+A[0]+', vero? Quasi quasi me la faccio prestare.','La tua '+A[0]+' è uno spettacolo. Vai piano, però!','Bella davvero la '+A[0]+'. Quanto fa al chilometro? Anzi, non dirmelo.','Ti ho visto passare con la '+A[0]+': complimenti, fa girare la testa.']);
+}
+function doveVai(c){
+  var n=negozi.length?NEGOZI[aCaso(negozi).i][0]:'al negozio';
+  return aCaso(['Faccio un salto da '+n+', poi torno a casa.','Vado al porto a vedere il traghetto che parte.','Ho appuntamento davanti a San Gavino, e sono già in ritardo!','Due passi fino alla Torre Aragonese: fa bene alle gambe.','A comprare il pane, prima che finisca.','Da mia zia, che mi aspetta col caffè.']);
+}
+var VARIE=[['Come va oggi?',function(){return aCaso(['Bene, grazie! Con questo sole non ci si può lamentare.','Di corsa come sempre, ma bene.','Benone. E tu, tutto a posto?']);}],
+  ['Che si dice in città?',function(){return aCaso(['Che a Pentecoste, per la Festa Manna, c\'è sempre un sacco di gente.','Che al porto oggi i pesci abboccano. O almeno così dice Efisio.','Che qualcuno gira con una macchina nuova... forse sei tu!']);}],
+  ['Raccontami di Porto Torres',function(){return aCaso(['In epoca romana si chiamava Turris Libisonis: era un porto importante.','Sul Rio Mannu c\'è ancora il ponte romano.','San Gavino è la più grande chiesa romanica della Sardegna.','A Balai c\'è la chiesetta di San Gavino a mare, sopra la scogliera.']);}],
+  ['Che tempo fa?',function(){return ['Una bella giornata. Il maestrale oggi ci lascia in pace.','Guarda che tramonto: vale la passeggiata.','È sera: si sta freschi e le luci sono bellissime.'][ORA];}]];
+function domandeComuni(c){return [['Mi dai indicazioni?',indicazioni],['Dov\'è un negozio?',doveNegozio],['Ti piace la mia macchina?',laTuaAuto]];}
+/* chi passeggia: dove si trova adesso (stessa formula del disegno) */
+function orologio(p,T){return p.fermo!==undefined?p.fermo:T-(p.ritardo||0);}
+function dovePassa(p,T){
+  var dx=p.b[0]-p.a[0],dz=p.b[1]-p.a[1],len=Math.hypot(dx,dz)||1, t=orologio(p,T), u=(t*p.vel/len+p.n*.17)%2, v=u>1?2-u:u, k=u>1?-1:1;
+  return {t:t,x:p.a[0]+dx*v,z:p.a[1]+dz*v,dx:dx*k,dz:dz*k};
+}
+function personaDi(p,i){
+  if(p.chi)return p.chi;
+  var n=p.bimbo?[0,1,3,4,7,8][p.n%6]:p.n, nome=(n%2?NOMI_F:NOMI_M)[(i*5+n)%12];
+  p.chi={passante:p,bimbo:!!p.bimbo,nome:nome,saluto:p.bimbo?aCaso(['Ciao! Stiamo correndo, ci prendi?','Ciao! Hai visto l\'aquilone?','Ciao! Posso salire sulla tua macchina?']):aCaso(['Ciao! Dimmi pure.','Buongiorno! Serve qualcosa?','Salve! Fa piacere fare due chiacchiere.','Ehilà! Sei di qui?','Ciao! Bella macchina, è tua?'])};
+  return p.chi;
+}
+/* le domande si scelgono quando ci si ferma a parlare */
+function prepara_domande(c,a){
+  if(a.casa)return a.domande;
+  var comuni=domandeComuni(c);
+  if(a.passante){var extra=a.bimbo?['A cosa giochi?',function(){return aCaso(['A chi arriva primo fino al lampione!','Ad acchiapparella. Ora tocca a te!','Aspettiamo il vento per l\'aquilone.']);}]:aCaso(VARIE);
+    return [comuni[0],comuni[1],['Dove stai andando?',doveVai],comuni[2],extra];}
+  if(a.gruppo)return [['A cosa giocate?',function(){return 'Ci passiamo l\'aquilone senza farlo cadere. Siamo bravissimi!';}],comuni[0],comuni[1],comuni[2]];
+  return a.domande.slice(0,2).concat(comuni);
+}
 function preparaPiedi(){
   preparaPadroni();
   if(!modSegno){
@@ -2706,6 +2761,7 @@ function avviaPasseggio(){
   var da=basilica_?basilica_.s-30:500;
   camminatori=umani.map(function(u,i){u.piedi={x:0,y:0,corri:false};
     var c={umano:u,v:0,passo:0,vicino:null,parla:null,risposta:'',acqua:null};metti_(c,da-i*1.5,-9+i*1.3);return c;});
+  passanti=passanti.map(function(p){return {a:p.a,b:p.b,n:p.n,vel:p.vel,bimbo:p.bimbo};}); bimbi.forEach(function(g){delete g.chi;});
   preparaAbitanti(); preparaPiedi(); preparaPiccoli(); preparaAuto(); muoviTraffico(0);
   fase='passeggio'; $('gl').className=''; $('velo').className='hide'; $('hud').className='';
   $('hud').innerHTML=camminatori.map(function(){return '<div class="col"><div class="alto"><span class="nome"></span></div><div class="zona"></div><small class="fps"></small><div class="fumetto hide"><b></b><p></p><i></i></div></div>';}).join('');
@@ -2733,24 +2789,39 @@ function cammina(dt){
     var o=c.guida?c.auto:c; if(c.guida){c.X=o.X;c.Z=o.Z;c.ang=o.ang;c.s=o.s;c.y=o.y;}
     c.p=[c.X,c.y,c.Z]; c.pos=c.p;
     var vicino=null,dm=3.6;
-    if(!c.guida)abitanti.forEach(function(a){var d=Math.hypot(a.p[0]-c.p[0],a.p[2]-c.p[2]);if(d<dm){dm=d;vicino=a;}});
+    if(!c.guida){
+      abitanti.forEach(function(a){var d=Math.hypot(a.p[0]-c.p[0],a.p[2]-c.p[2]);if(d<dm){dm=d;vicino=a;}});
+      if(!vicino){var T=performance.now()/1000;
+        passanti.forEach(function(p,i){var q=dovePassa(p,T), d=Math.hypot(q.x-c.X,q.z-c.Z);
+          if(d<dm){dm=d;vicino=personaDi(p,i);vicino.p=[q.x,quota(q.z)-.18,q.z];}});
+        bimbi.forEach(function(g){var d=Math.hypot(g.x-c.X,g.z-c.Z);if(d<dm){dm=d;
+          vicino=g.chi||(g.chi={gruppo:true,nome:'Bambini con l\'aquilone',saluto:'Ciao! Guarda come vola alto!',p:[g.x,quota(g.z)-.18,g.z]});}});
+      }
+    }
     c.vicino=vicino; c.acqua=c.guida||vicino?null:acquaVicina(c); aggiornaTelefono(c);
+  });
+  /* chi non ha più nessuno con cui parlare riprende a camminare */
+  var T=performance.now()/1000;
+  passanti.forEach(function(p){
+    if(p.fermo===undefined||camminatori.some(function(c){return c.parla&&c.parla.passante===p;}))return;
+    p.ritardo=T-p.fermo; delete p.fermo;
   });
   muoviTraffico(dt);
 }
 function parla(c){
   var a=c.vicino; if(!a||c.parla)return;
-  c.parla=a; c.risposta=a.saluto; c.chiesto='';
+  c.parla=a; c.risposta=a.saluto; c.chiesto=''; c.domande=prepara_domande(c,a);
+  var p=a.passante; if(p&&p.fermo===undefined){p.fermo=orologio(p,performance.now()/1000);p.guarda=[c.p[0]-a.p[0],c.p[2]-a.p[2]];}
   /* ci si gira l'uno verso l'altro */
   c.ang=Math.atan2(a.p[0]-c.p[0],a.p[2]-c.p[2]);
-  dici(c,{t:'dialogo',nome:a.nome,frase:a.saluto,scelte:a.domande.map(function(x){return x[0];})});
+  dici(c,{t:'dialogo',nome:a.nome,frase:a.saluto,scelte:c.domande.map(function(x){return x[0];})});
 }
 function rispondi(c,i){
   var a=c.parla; if(!a)return;
-  var d=a.domande[i];
+  var d=c.domande[i];
   if(!d){c.parla=null;dici(c,{t:'dialogo',nome:null});return;}
-  c.chiesto=d[0]; c.risposta=d[1];
-  dici(c,{t:'dialogo',nome:a.nome,frase:d[1],scelte:a.domande.map(function(x){return x[0];})});
+  c.chiesto=d[0]; c.risposta=typeof d[1]==='function'?d[1](c):d[1];
+  dici(c,{t:'dialogo',nome:a.nome,frase:c.risposta,scelte:c.domande.map(function(x){return x[0];})});
 }
 function vaiA(c,i){
   var s=[62,470,basilica_?basilica_.s-30:2200,LUNG-185][i]; if(s===undefined)return;
