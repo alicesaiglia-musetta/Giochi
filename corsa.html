@@ -939,7 +939,7 @@ function volto(v,P,o){
     tri(v,p0,pa,p1,pl);tri(v,p0,p1,pb,pl);tri(v,p1,pa,pb,mul(pelle,.8));
     /* narici */
     [-1,1].forEach(function(k){disco(k*.011,-.053,.0046,.012,mul(pelle,.55));sfera(v,Q(k*.014,-.044,liv(.014)+.012),.009,.008,.008,mul(pelle,.95),2,5);});
-    var rosso=donna?[.75,.22,.28]:[mix(pelle[0],.62,.55),mix(pelle[1],.3,.55),mix(pelle[2],.28,.55)];
+    var rosso=donna&&!o.bimbo?[.75,.22,.28]:[mix(pelle[0],.62,.55),mix(pelle[1],.3,.55),mix(pelle[2],.28,.55)];
     /* rughe di chi ha i capelli grigi */
     if(capelli[2]>.45&&Math.abs(capelli[0]-capelli[2])<.08){[.07,.088].forEach(function(y){toppa([[-.045,y],[0,y+.004],[.045,y],[0,y+.001]],.0035,mul(pelle,.82));});
       [-1,1].forEach(function(k){toppa([[k*.025,-.052],[k*.046,-.082],[k*.043,-.083],[k*.023,-.054]],.004,mul(pelle,.8));});}
@@ -960,7 +960,7 @@ function volto(v,P,o){
   if(st===3||st===6||st===9){MAT=11;sfera(v,Q(0,st===6?-.02:-.1,-.078),.135,st===6?.13:.23,.07,capelli,LA,LO);MAT=0;}
   if(o.cappello)return;
   if(st===0){ /* corti, con ciuffi */
-    if(!o.semplice)for(var i=-3;i<=3;i++)ciocca(Q(i*.028,.148,.025),Q(i*.035,.128,.112),.024,.008,i%2?capelli:sc);
+    if(!o.semplice)for(var i=-3;i<=3;i++)ciocca(Q(i*.026,.142,.02),Q(i*.031,.128,.103),.016,.004,i%2?capelli:sc);
   } else if(st===1){ /* ciuffo di lato */
     ciocca(Q(-.08,.14,.07),Q(.02,.195,.11),.04,.035,capelli);ciocca(Q(.02,.195,.11),Q(.11,.12,.09),.035,.008,capelli);
     if(!o.semplice)ciocca(Q(-.07,.13,.1),Q(.08,.155,.125),.024,.006,sc);
@@ -1041,7 +1041,7 @@ function persona(v,x,y,z,rot,n,posa,semplice,bimbo,chi){
   gambe.forEach(function(g){
     var k=g.k, gamba=gonna?pelle:pant, anca=W(g.anca), gin=W(g.gin), cav=W(g.cav);
     /* coscia, ginocchio, polpaccio, caviglia */
-    tubo(v,anca,gin,gonna?.082:.108,.066,gamba,G);
+    tubo(v,anca,gin,gonna?.082:.097,.066,gamba,G);
     var polp=add(gin,add(mul(sub(cav,gin),.34),sub(P(0,0,-.014),P(0,0,0))));
     tubo(v,gin,polp,.066,.078,gamba,G); tubo(v,polp,cav,.078,.044,gamba,G);
     if(!semplice){
@@ -1058,12 +1058,12 @@ function persona(v,x,y,z,rot,n,posa,semplice,bimbo,chi){
       box(v,P(piede[0],piede[1]+.048,piede[2]+.05),[.06,.008,.09],mul(scarpe,.6),rot);}
   });
   if(gonna){busto(v,P,[[.6,.255,.19],[.7,.238,.172],[.8,.22,.158],[.9,.2,.142],[.98,.175,.125],[1.08,.125,.095]],maglia_,semplice?8:20,semplice?0:'g');}
-  else {busto(v,P,[[.83,.07,.06],[.9,.17,.118],[.99,.182,.122],[1.08,donna?.14:.155,.106]],pant,T,semplice?0:[.03,.86,.98]);
+  else {busto(v,P,[[.84,.12,.075],[.9,.2,.116],[.99,.196,.12],[1.08,bimbo?.165:donna?.14:.158,.106]],pant,T,semplice?0:[.03,.86,.98]);
     if(!semplice){box(v,P(0,.92,.121),[.012,.1,.008],mul(pant,.65),rot);[-1,1].forEach(function(k){box(v,P(k*.1,1.0,.108),[.07,.008,.008],mul(pant,.65),rot);});}}
   /* busto: vita stretta, petto e spalle */
-  var sp_=donna?.212:.268, vita=donna?.122:.153;
+  var sp_=bimbo?.23:donna?.212:.268, vita=bimbo?.16:donna?.122:.153;
   /* le donne adulte hanno il seno: il petto sporge un po' tra le costole e le spalle */
-  var petto=donna&&!bimbo?[[1.27,.158,.128,.018],[1.335,.176,.15,.034],[1.39,.188,.136,.022]]:[[1.34,donna?.175:.212,donna?.14:.134,.02]];
+  var petto=bimbo?[[1.34,.172,.13,.01]]:donna?[[1.27,.158,.128,.018],[1.335,.176,.15,.034],[1.39,.188,.136,.022]]:[[1.34,.212,.134,.02]];
   var torso=[[1.07,vita,.1,0],[1.2,vita+.012,.108,.005]].concat(petto,[[1.46,sp_,.12,.005],[1.54,sp_*.86,.095,0]]);
   busto(v,P,torso.concat([[1.6,.082,.072],[1.62,.03,.03]]),maglia_,T,semplice?0:[.045,1.08,donna&&!bimbo?1.22:1.33]);
   if(disegno)fantasia(v,P,disegno,maglia_,torso,donna&&!bimbo,T);
@@ -1115,7 +1115,7 @@ function persona(v,x,y,z,rot,n,posa,semplice,bimbo,chi){
   tubo(v,P(0,1.57,0),P(0,1.73,.008),.06,.053,pelle,G);
   var testa=v.length;
   var barba=donna||bimbo||A?0:[0,1,0,0,3,0,2,0,1,0,0,0][n%12];
-  volto(v,P,{pelle:pelle,capelli:capelli,donna:donna,stile:stile,n:n,semplice:semplice,rot:rot,barba:barba,cappello:paglia||!!(IO&&berretto)});
+  volto(v,P,{pelle:pelle,capelli:capelli,donna:donna,bimbo:bimbo,stile:stile,n:n,semplice:semplice,rot:rot,barba:barba,cappello:paglia||!!(IO&&berretto)});
   if(IO&&!donna&&chi%4===3)sfera(v,P(0,1.785,.1),.07,.05,.045,capelli,4,7);
   if((occhiali||scuri)&&!semplice){var oc=scuri?[.08,.08,.1]:[.3,.2,.15];
     [-1,1].forEach(function(k){
