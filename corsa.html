@@ -20,6 +20,8 @@ button{cursor:pointer}
 .col .basso{position:absolute;bottom:3vh;left:8%;right:8%;font-size:2.4vh}
 .col .mappa.citta{height:40vh;width:22.4vh;opacity:.95;border-radius:10px;border:3px solid #f5c542}
 .col .mappa.citta.paese{height:48vh;width:32vh}.col .mappa.hide{display:none}
+#cabina{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#0b1018;z-index:5}
+#volo{position:fixed;left:0;top:0;width:100%;height:100%;z-index:30;background:#0b1524;color:#fff;display:flex;gap:10px;padding:8px;touch-action:none;text-align:center}#volo .cmd{flex:0 0 42%;display:flex;flex-direction:column;gap:7px;overflow:auto}#volo .map{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}#volo canvas{width:100%;max-height:100%;object-fit:contain;border-radius:12px}#volo b{font-size:19px}#volo button{font-size:18px;font-weight:bold;padding:12px;border-radius:12px;touch-action:none;margin:0}#vScelte{display:flex;flex-direction:column;gap:7px}#vDec{background:#1f9d55;color:#fff}#vAtt{background:#d97706;color:#fff}#volo button:disabled{opacity:.35}#vFrecce{display:flex;gap:8px}#vFrecce button{flex:1}@media (orientation:portrait){#volo{flex-direction:column}#volo .cmd{flex:0 0 auto}}
 .col canvas.treno{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1}.col canvas.treno~.alto,.col canvas.treno~.zona,.col canvas.treno~.fumetto,.col canvas.treno~small{visibility:hidden}
 #hud[data-n="2"] .mappa.citta{height:34vh;width:19vh}#hud[data-n="2"] .mappa.citta.paese{height:34vh;width:22.7vh}
 #hud[data-n="3"] .mappa.citta{height:27vh;width:15.1vh}#hud[data-n="3"] .mappa.citta.paese{height:27vh;width:18vh}
@@ -760,6 +762,7 @@ function aereoFermo(v,x,z,tinta){
   quad(v,[x,4,z-11],[x,9,z-15.5],[x,9,z-17],[x,4,z-15.5],tinta);
   MAT=9;[-1.82,1.82].forEach(function(k){box(v,[x+k*.98,3.5,z-1],[.06,.5,16],[.2,.3,.45]);});MAT=0;
   muro(x,z-2,1,0,3,12);
+  [-5.5,5.5].forEach(function(a){muro(x+a,z,1,0,.9,2);});
 }
 function ponteBrooklyn(v){
   var pietra=rgb('#b59a78'), scura=rgb('#8f7a5e'), cavo=[.78,.8,.84], acciaio=rgb('#6d5a4a');
@@ -840,6 +843,7 @@ function abitantiNY(metti){
 }
 function rispostaNY(c,t,a){
   function ha(r){return r.test(t);}
+  if(ha(/aereo|volare|pilot|alghero|tornare/))return 'Per tornare vai al parcheggio dell\'aeroporto: segui il cartello IMBARCO e sali sull\'aereo.';
   if(ha(/succed|perche (tutti )?(fann|fotograf)|foto/))return 'Intorno alla Statua ci sono le navi in parata, e sul lungomare tutti scattano foto!';
   var dove=ha(/ dove|come (si )?(arriv|va a|faccio)|strada|indicazion|quanto (e )?lontan|cerco |portami/);
   var luoghi=[[/aeroport|aereo/,0,'Da qui si torna a casa. Il volo nel gioco arriverà più avanti.'],[/central|parco/,1,'Central Park è il polmone verde della città: alberi, laghetto e scoiattoli.'],[/empire|grattaciel/,2,'L\'Empire State Building è del 1931 e con l\'antenna supera i 440 metri.'],[/times|broadway|cartellon|luci/,3,'Times Square: cartelloni accesi giorno e notte, e i teatri di Broadway.'],[/ponte/,4,'Il Ponte di Brooklyn è del 1883 e passa sopra l\'East River.'],[/brooklyn|mattoni/,5,'Brooklyn ha le case di mattoni con le scalette davanti.'],[/statua|liberta/,6,'La Statua della Libertà fu un regalo della Francia, inaugurata nel 1886.']];
@@ -864,7 +868,7 @@ function rispostaNY(c,t,a){
   return null;
 }
 /* ---- scritte fatte di quadretti, per le insegne grandi ---- */
-var LETTERE={A:'01110 10001 10001 11111 10001 10001 10001',E:'11111 10000 10000 11110 10000 10000 11111',G:'01110 10001 10000 10111 10001 10001 01110',H:'10001 10001 10001 11111 10001 10001 10001',
+var LETTERE={A:'01110 10001 10001 11111 10001 10001 10001',E:'11111 10000 10000 11110 10000 10000 11111',B:'11110 10001 10001 11110 10001 10001 11110',C:'01111 10000 10000 10000 10000 10000 01111',M:'10001 11011 10101 10101 10001 10001 10001',G:'01110 10001 10000 10111 10001 10001 01110',H:'10001 10001 10001 11111 10001 10001 10001',
   I:'11111 00100 00100 00100 00100 00100 11111',L:'10000 10000 10000 10000 10000 10000 11111',N:'10001 11001 10101 10101 10011 10001 10001',O:'01110 10001 10001 10001 10001 10001 01110',
   P:'11110 10001 10001 11110 10000 10000 10000',R:'11110 10001 10001 11110 10100 10010 10001',S:'01111 10000 10000 01110 00001 00001 11110',T:'11111 00100 00100 00100 00100 00100 00100',Z:'11111 00001 00010 00100 01000 10000 11111'};
 /* p è il centro, t la direzione in cui si legge */
@@ -896,8 +900,8 @@ function treno(v,x,z,f){
     MAT=0;[-1.39,1.39].forEach(function(l){[-2,2].forEach(function(a){box(v,P(c+a*1.5,1.75,l),[.05,2,.9],rgb('#d9a514'),rot);});
       [-4.8,-3.6,3.6,4.8].forEach(function(a){sfera(v,P(c+a,.5,l*.85),.2,.45,.45,[.1,.1,.11],3,8);});});
     if(k!==1){var e=k?7.3:-7.3;MAT=6;box(v,P(c+e,1.6,0),[2.5,1.9,1.1],rgb('#0b6e4f'),rot);MAT=9;box(v,P(c+e,2.75,0),[2.2,.6,.9],rgb('#1d2f40'),rot);MAT=0;}
-    muro(P(c,0,0)[0],P(c,0,0)[2],n[0],n[1],1.4,6.9);
   });
+  muro(x,z,n[0],n[1],1.6,21.9);
   MAT=0;[-.75,.75].forEach(function(l){box(v,P(0,-.28,l),[.12,.12,62],[.45,.4,.36],rot);});
   for(var a=-30;a<=30;a+=1.6)box(v,P(a,-.36,0),[2.4,.08,.5],[.35,.26,.2],rot);
 }
@@ -918,7 +922,11 @@ function banchina(v,P,f,n,nome){
   var s=B(0,6,15); scritta(v,nome,s,t,1.05,[1,1,1]);
   box(v,B(-9,3.5,15.1),[.15,3.6,.15],[.3,.3,.32],rot);box(v,B(9,3.5,15.1),[.15,3.6,.15],[.3,.3,.32],rot);
   treno(v,P(0,23)[0],P(0,23)[1],f);
-  muro(P(-23,17)[0],P(-23,17)[1],f[0],f[1],5.5,4);
+  muro(P(-23,17)[0],P(-23,17)[1],f[0],f[1],5.8,4.3);
+  /* pali, colonne e panchine: non ci si passa in mezzo */
+  [-16,-6,6,16].forEach(function(a){muro(P(a,17)[0],P(a,17)[1],f[0],f[1],.2,.2);});
+  [-9,9].forEach(function(a){muro(P(a,15.1)[0],P(a,15.1)[1],f[0],f[1],.15,.15);});
+  [-11,11].forEach(function(a){muro(P(a,15.5)[0],P(a,15.5)[1],f[0],f[1],1.15,.35);});
 }
 function aereoporto(v){
   var x=ALGHERO.x, z=ALGHERO.z;
@@ -931,7 +939,7 @@ function aereoporto(v){
   MAT=2;box(v,[x+4,3.6,z-38],[14,8,30],rgb('#e8ebee'));MAT=9;box(v,[x-3.2,3,z-38],[.3,4.4,28],rgb('#5d86a8'));MAT=0;box(v,[x+4,8,z-38],[17,.8,33],rgb('#8d99ae'));muro(x+4,z-38,1,0,7,15);
   scritta(v,'AEROPORTO',[x-3.5,6.4,z-38],[0,1],1.5,rgb('#14365c'));
   prisma(v,[x+6,-.4,z+38],1.8,18,8,rgb('#d8dce2'),1.4);MAT=9;prisma(v,[x+6,17.5,z+38],3.6,2.8,8,rgb('#4a7a96'),4);MAT=0;prisma(v,[x+6,20.3,z+38],4.1,.8,8,rgb('#c8202f'),2.4);muro(x+6,z+38,1,0,2,2);
-  aereoFermo(v,x+30,z-18,rgb('#1d6fb8'));aereoFermo(v,x+34,z+55,rgb('#2a9d4a'));
+  aereoFermo(v,x+30,z-18,rgb('#1d6fb8'));scalaImbarco(v,0);aereoFermo(v,x+34,z+55,rgb('#2a9d4a'));
   for(var i=0;i<14;i++)albero(v,x-62-caso()*16,z-90+i*14,1,false);
 }
 /* chi abita la stazione e l'aeroporto */
@@ -940,7 +948,7 @@ function abitantiStazione(metti){
   function a(nome,x,z,gx,gz,n,saluto,domande){metti.qui(nome,x,z,[gx,0,gz],n,saluto,domande,stazione.s);}
   var p=stazione.P(-8,15.5);
   a('Ignazio, il capostazione',p[0],p[1],-stazione.n[0],-stazione.n[1],4,'Buongiorno! Il treno per l\'aeroporto di Alghero è sul binario.',[['Come si sale?','Vai vicino alle porte gialle e premi SALI SUL TRENO.'],['Quanto ci mette?','Pochissimo: questo treno ha un trucco, arriva quasi subito.']]);
-  a('Alessia, l\'hostess',ALGHERO.x-6,ALGHERO.z-27,-1,0,7,'Benvenuto all\'aeroporto di Alghero!',[['Si può volare?','Non ancora: l\'aereo lo stanno preparando. Presto lo potrai pilotare.'],['Come torno a casa?','Risali sul treno qui di fronte: ti riporta a Porto Torres.']]);
+  a('Alessia, l\'hostess',ALGHERO.x-6,ALGHERO.z-27,-1,0,7,'Benvenuto all\'aeroporto di Alghero!',[['Si può volare?','Sì! Vai alla scaletta dell\'aereo, dove c\'è il cartello IMBARCO, e premi SALI SULL\'AEREO.'],['Come torno a casa?','Risali sul treno qui di fronte: ti riporta a Porto Torres.']]);
 }
 /* ---- il viaggio in treno: si vede lo scompartimento con la campagna che scorre ---- */
 var DURATA_TRENO=9;
@@ -982,6 +990,224 @@ function disegnaTreno(cv,c){
   var lampo=Math.max(0,1-Math.abs(u-(DURATA_TRENO-1.3))/1.2);
   if(lampo>0){g.fillStyle='rgba(255,255,255,'+lampo+')';g.fillRect(0,0,W,H);}
 }
+/* ---------- IL VOLO: si sale, si sceglie chi pilota, si vola inclinando il telefono ---------- */
+var volo=null, AEREO_NOMI=['Alghero','New York'], PORTE_AEREO=[[455.5,-913],[73.5,-180]], motoreAereo=null;
+var IN_ARIA={decollo:1,crociera:1,atterraggio:1};
+function salitaAereo(c){
+  if(volo||c.guida||c.dentro||c.inTreno)return false;
+  var p=PORTE_AEREO[citta];return Math.hypot(c.X-p[0],c.Z-p[1])<4.5;
+}
+function imbarco(c){
+  camminatori.forEach(function(o){o.parla=null;o.vicino=null;o.pesca=null;o.taxi=null;o.dentro=false;o.guida=false;o.inTreno=null;o.v=0;dici(o,{t:'dialogo',nome:null});dici(o,{t:'taxi',st:null});});
+  volo={st:camminatori.length>1?'chi':'pronto',chi:c,da:citta,a:null,u:0,w:0,h:0,sterzo:0,t:0,t0:0,inviato:-1,quota:0};
+  $('hud').className='hide';
+}
+function passeggeroPresente(c){return c&&!c.umano.perso&&(!c.umano.conn||c.umano.conn.open);}
+/* dove si deve puntare: positivo = virare a destra */
+function rottaSbagliata(v){return giro(Math.atan2(-v.w,1-v.u)-v.h);}
+function distanzaVolo(v){return Math.hypot(1-v.u,v.w);}
+function comandoVolo(c,m){
+  var v=volo;if(!v)return;
+  if(m.a==='pilota'&&v.st==='chi'&&camminatori[m.i|0]){v.chi=camminatori[m.i|0];v.st='pronto';return;}
+  if(m.a==='scendi'&&(v.st==='chi'||v.st==='pronto')){finisciVolo();var p=PORTE_AEREO[citta];camminatori.forEach(function(o,i){if(Math.hypot(o.X-p[0],o.Z-p[1])<6){o.X=p[0]-6-i;o.Z=p[1];o.ang=-Math.PI/2;localizza(o);}});return;}
+  if(c!==v.chi)return;
+  if(m.a==='gira')v.sterzo=Math.max(-1,Math.min(1,+m.s||0));
+  if(m.a==='dest'&&v.st==='pronto'&&(m.i|0)!==v.da&&AEREO_NOMI[m.i|0])v.a=m.i|0;
+  if(m.a==='decolla'&&v.st==='pronto'&&v.a!==null){v.st='decollo';v.t0=v.t;rombo(true);}
+  if(m.a==='atterra'&&v.st==='crociera'&&distanzaVolo(v)<.14){v.st='atterraggio';v.t0=v.t;}
+}
+var DECOLLO=6, DISCESA=7, VEL_VOLO=1/42;
+function volaVolo(dt){
+  var v=volo;v.t+=dt;
+  if(!passeggeroPresente(v.chi)){var altro=camminatori.filter(passeggeroPresente)[0];if(altro)v.chi=altro;}
+  var dura=v.t-v.t0;
+  if(v.st==='decollo'){v.quota=Math.max(0,(dura-2.5)/(DECOLLO-2.5));if(dura>DECOLLO){v.st='crociera';v.quota=1;}}
+  if(v.st==='crociera'){
+    /* il vento sposta un poco l'aereo: ogni tanto va corretto */
+    v.h=giro(v.h+(v.sterzo*.9+Math.sin(v.t*.45)*.09)*dt);
+    var d=distanzaVolo(v), vel=d<.05?0:VEL_VOLO;
+    v.u=Math.max(-.15,Math.min(1.15,v.u+Math.cos(v.h)*vel*dt));v.w=Math.max(-.45,Math.min(.45,v.w+Math.sin(v.h)*vel*dt));
+  }
+  if(v.st==='atterraggio'){
+    var k=Math.min(1,dura/(DISCESA-1.5));v.quota=1-k;v.u+=(1-v.u)*Math.min(1,dt);v.w-=v.w*Math.min(1,dt);v.h-=v.h*Math.min(1,2*dt);
+    if(dura>DISCESA){v.st='arrivo';v.t0=v.t;}
+  }
+  if(motoreAereo&&AC){motoreAereo.o.frequency.setTargetAtTime(v.st==='decollo'?70+Math.min(1,dura/3)*55:v.st==='atterraggio'?105-dura*5:95,AC.currentTime,.4);}
+  if(v.t-v.inviato>.15){v.inviato=v.t;statoVolo();}
+}
+function statoVolo(){
+  var v=volo, err=rottaSbagliata(v);
+  camminatori.forEach(function(c,i){
+    dici(c,{t:'volo',st:v.st,io:c===v.chi,pilota:v.chi.umano.nome,nomi:camminatori.map(function(o){return o.umano.nome;}),da:v.da,a:v.a,u:+v.u.toFixed(3),w:+v.w.toFixed(3),h:+v.h.toFixed(2),
+      atterra:v.st==='crociera'&&distanzaVolo(v)<.14,vira:v.st==='crociera'&&distanzaVolo(v)>=.14&&Math.abs(err)>.22?(err>0?1:-1):0});
+  });
+}
+function rombo(si){
+  if(!si){if(motoreAereo){try{motoreAereo.o.stop();motoreAereo.o2.stop();}catch(e){}motoreAereo=null;}return;}
+  if(!AC||motoreAereo)return;
+  var o=AC.createOscillator(),o2=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();
+  o.type='sawtooth';o2.type='triangle';o.frequency.value=70;o2.frequency.value=48;f.type='lowpass';f.frequency.value=320;g.gain.value=.09;
+  o.connect(f);o2.connect(f);f.connect(g);g.connect(uscita);o.start();o2.start();motoreAereo={o:o,o2:o2};
+}
+function finisciVolo(){
+  rombo(false);volo=null;var k=$('cabina');if(k)k.parentNode.removeChild(k);
+  $('hud').className='';camminatori.forEach(function(c){c.tasto=null;dici(c,{t:'volo',st:null});});
+}
+/* si scende nell'altra città, di fianco all'aereo */
+function sbarco(){
+  var a=volo.a;
+  finisciVolo();
+  impostaCitta(a);tutti({t:'citta',i:a});
+  avviaPasseggio();
+  var p=PORTE_AEREO[a];
+  camminatori.forEach(function(c,i){c.X=p[0]-6-i*1.4;c.Z=p[1]+(i%2)*1.2;c.ang=-Math.PI/2;localizza(c);c.p=[c.X,c.y,c.Z];c.pos=c.p;
+    c.avviso={titolo:'Atterrati!',testo:a?'Benvenuti a New York!':'Benvenuti ad Alghero!',fino:6};});
+}
+/* la rotta: l'America a sinistra, la Sardegna a destra */
+function disegnaRotta(g,x,y,w,h,v){
+  g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+  g.fillStyle='#2b78b8';g.fillRect(x,y,w,h);
+  function terra(col,punti){g.fillStyle=col;g.beginPath();punti.forEach(function(q,i){g[i?'lineTo':'moveTo'](x+q[0]*w,y+q[1]*h);});g.closePath();g.fill();}
+  terra('#5f9e48',[[0,0],[.2,0],[.23,.14],[.16,.3],[.14,.5],[.08,.68],[.12,.8],[0,.86]]);
+  terra('#5f9e48',[[.72,0],[1,0],[1,.36],[.9,.34],[.82,.42],[.76,.38],[.74,.18]]);
+  terra('#c9a95c',[[.78,.66],[.9,.58],[1,.62],[1,1],[.84,1],[.76,.82]]);
+  terra('#5f9e48',[[.855,.44],[.885,.43],[.89,.55],[.86,.57]]);
+  var P=[[.86,.48],[.15,.42]], A=P[v.da], B=P[1-v.da];
+  var ax=x+A[0]*w, ay=y+A[1]*h, bx=x+B[0]*w, by=y+B[1]*h, dx=bx-ax, dy=by-ay;
+  g.setLineDash([h*.03,h*.025]);g.lineWidth=Math.max(2,h*.012);g.strokeStyle='#ffd23f';g.beginPath();g.moveTo(ax,ay);g.lineTo(bx,by);g.stroke();g.setLineDash([]);
+  g.font='bold '+Math.round(h*.085)+'px Arial';g.textAlign='center';g.textBaseline='middle';
+  [['New York',P[1]],['Alghero',P[0]]].forEach(function(q){var px=x+q[1][0]*w,py=y+q[1][1]*h;g.fillStyle='#e8463a';g.beginPath();g.arc(px,py,h*.028,0,6.3);g.fill();g.fillStyle='#fff';g.strokeStyle='#14202e';g.lineWidth=3;var tx=Math.max(x+g.measureText(q[0]).width/2+4,Math.min(x+w-g.measureText(q[0]).width/2-4,px));g.strokeText(q[0],tx,py-h*.1);g.fillText(q[0],tx,py-h*.1);});
+  /* la traccia a destra della rotta è (-dy,dx) */
+  var px=ax+dx*v.u-dy*v.w, py=ay+dy*v.u+dx*v.w, ang=Math.atan2(dy,dx)+v.h, r=h*.065;
+  g.translate(px,py);g.rotate(ang);g.fillStyle='#fff';g.strokeStyle='#14202e';g.lineWidth=2;g.beginPath();
+  [[1.2,0],[.3,.18],[0,1],[-.3,1],[-.15,.18],[-.8,.15],[-1,.5],[-1.2,.5],[-1,0],[-1.2,-.5],[-1,-.5],[-.8,-.15],[-.15,-.18],[-.3,-1],[0,-1],[.3,-.18]].forEach(function(q,i){g[i?'lineTo':'moveTo'](q[0]*r,q[1]*r);});
+  g.closePath();g.fill();g.stroke();g.restore();
+}
+/* la cabina sulla TV: vetrata, tanti pulsanti (solo da guardare) e chi pilota */
+function disegnaCabina(){
+  var cv=$('cabina');if(!cv){cv=document.createElement('canvas');cv.id='cabina';cv.width=1280;cv.height=720;document.body.appendChild(cv);}
+  var g=cv.getContext('2d'), v=volo, T=v.t, q=v.quota, aria=!!IN_ARIA[v.st];
+  var meta=v.a===null?1-v.da:v.a, dura=v.t-v.t0;
+  var piega=v.st==='crociera'?-v.sterzo*.3:0, scossa=aria?Math.sin(T*23)*(v.st==='crociera'?.6:2.2):0;
+  /* fuori dal finestrino */
+  g.save();g.beginPath();g.rect(0,0,1280,430);g.clip();
+  g.translate(640,250+scossa);g.rotate(piega);
+  var oriz=60-q*50;
+  var c1=g.createLinearGradient(0,-400,0,oriz);c1.addColorStop(0,'#1f5fb5');c1.addColorStop(1,'#bfe4ff');g.fillStyle=c1;g.fillRect(-900,-600,1800,600+oriz);
+  var fine=v.st==='atterraggio'||v.st==='arrivo'||(v.st==='crociera'&&distanzaVolo(v)<.2), inizio=!aria&&v.st!=='arrivo'||(v.st==='decollo'&&q<.75);
+  var citta_=fine?meta:inizio?v.da:null;
+  g.fillStyle=q<.35?'#6a9a4c':'#1d6a9e';g.fillRect(-900,oriz,1800,700);
+  if(q>=.35){for(var i=0;i<46;i++){var k=((i*.137+T*.12)%1), yy=oriz+k*k*320, xx=((i*397)%1700-850)*(.25+k);g.fillStyle='rgba(255,255,255,'+(.15+k*.3)+')';g.fillRect(xx,yy,14+k*60,1+k*3);}}
+  if(citta_===1){
+    g.fillStyle='#46556b';for(i=0;i<34;i++){var al=30+((i*53)%97), bx=-560+i*33;g.fillRect(bx,oriz-al*(1-q*.45),27,al*(1-q*.45));}
+    g.fillStyle='#2f3d52';g.fillRect(-60,oriz-190*(1-q*.45),22,190*(1-q*.45));g.fillRect(-51,oriz-225*(1-q*.45),4,40);
+    g.fillStyle='#6fc2a8';g.fillRect(330,oriz-70,14,50);g.fillRect(350,oriz-105,5,40);g.beginPath();g.arc(337,oriz-78,9,0,6.3);g.fill();g.fillStyle='#c4b394';g.fillRect(315,oriz-22,44,26);
+  }else if(citta_===0){
+    g.fillStyle='#7f9a63';g.beginPath();g.moveTo(-700,oriz);for(i=0;i<=14;i++)g.lineTo(-700+i*100,oriz-25-((i*37)%50)*(1-q*.4));g.lineTo(700,oriz);g.fill();
+    for(i=0;i<22;i++){g.fillStyle=['#f1d9a8','#e9a58c','#f4efe2','#c9dbe8'][i%4];g.fillRect(-520+i*48,oriz-22-(i%3)*7,30,22+(i%3)*7);g.fillStyle='#b4543a';g.fillRect(-522+i*48,oriz-27-(i%3)*7,34,6);}
+  }
+  if(q<.35){ /* la pista */
+    g.fillStyle='#46484f';g.beginPath();g.moveTo(-34,oriz);g.lineTo(34,oriz);g.lineTo(520,520);g.lineTo(-520,520);g.fill();
+    var corre=v.st==='decollo'?dura*dura*.22:v.st==='atterraggio'?dura*1.4:v.st==='arrivo'?0:0;
+    g.fillStyle='#fff';for(i=0;i<9;i++){k=((i/9+corre)%1);var s=k*k;g.fillRect(-2-s*13,oriz+s*300,4+s*26,3+s*55);}
+  }
+  /* nuvole che vengono incontro */
+  if(q>.25)for(i=0;i<9;i++){k=((i*.31+T*(.09+i*.006))%1);var nx=((i*263)%900-450)*(.35+k*1.6)-v.sterzo*40*k, ny=-90-((i*71)%110)*(.4+k)+(i%3===0?k*k*420:0), r=8+k*k*85;
+    g.fillStyle='rgba(255,255,255,'+(.85-k*.35)+')';[[0,0,1],[-1,.2,.7],[1,.25,.75],[.35,-.35,.7]].forEach(function(o){g.beginPath();g.arc(nx+o[0]*r,ny+o[1]*r,o[2]*r,0,6.3);g.fill();});}
+  g.restore();
+  /* montanti della vetrata */
+  g.fillStyle='#2b313d';
+  function poli(col,p){g.fillStyle=col;g.beginPath();for(var i=0;i<p.length;i+=2)g[i?'lineTo':'moveTo'](p[i],p[i+1]);g.closePath();g.fill();}
+  poli('#2b313d',[0,0,150,0,40,430,0,430]);poli('#2b313d',[1130,0,1280,0,1280,430,1240,430]);
+  poli('#353c4a',[626,0,654,0,668,430,612,430]);poli('#353c4a',[318,0,336,0,262,430,234,430]);poli('#353c4a',[944,0,962,0,1046,430,1018,430]);
+  /* pannello in alto, pieno di levette e spie */
+  poli('#3a4150',[0,0,1280,0,1180,92,100,92]);
+  var COL=['#ff5148','#ffd23f','#3fe06a','#46b4ff','#ffffff','#ff9a2e'];
+  function spia(x,y,i,r){var acceso=((Math.floor(T*1.6+i*.77)*7+i*13)%11)<6;g.fillStyle=acceso?COL[i%COL.length]:'#1a1e27';g.beginPath();g.arc(x,y,r,0,6.3);g.fill();}
+  function tasto(x,y,w,h,i){g.fillStyle='#232935';g.fillRect(x,y,w,h);g.fillStyle=((Math.floor(T*.7+i*.31)+i*5)%7)<3?COL[(i*3)%COL.length]:'#727b8c';g.fillRect(x+3,y+3,w-6,h*.35);g.fillStyle='#aeb6c4';g.fillRect(x+4,y+h*.6,w-8,3);}
+  var n=0;
+  for(var r_=0;r_<3;r_++)for(i=0;i<34;i++){var x=130+i*30+r_*4, y=10+r_*26;if(r_===1){g.fillStyle='#1a1e27';g.fillRect(x+6,y,8,18);g.fillStyle='#d5dbe4';g.fillRect(x+4,y+((n*7)%3)*5,12,7);}else if(i%5===4)spia(x+10,y+9,n,7);else tasto(x,y,22,18,n);n++;}
+  /* cruscotto */
+  poli('#434b5c',[0,430,150,404,1130,404,1280,430,1280,720,0,720]);
+  g.fillStyle='#262c38';g.fillRect(150,406,980,40);
+  for(i=0;i<40;i++){tasto(162+i*24,412,19,28,i+50);}
+  function schermo(x,y,w,h,nome){g.fillStyle='#0d1219';g.fillRect(x,y,w,h);g.lineWidth=5;g.strokeStyle='#1b202a';g.strokeRect(x,y,w,h);g.fillStyle='#9fb0c8';g.font='bold 14px Arial';g.textAlign='center';g.fillText(nome,x+w/2,y+h+16);}
+  /* orizzonte artificiale */
+  schermo(170,464,170,140,'ASSETTO');g.save();g.beginPath();g.rect(170,464,170,140);g.clip();g.translate(255,534);g.rotate(piega*1.6);
+  var su=v.st==='decollo'&&dura>2.5?24:v.st==='atterraggio'?-18:0;g.fillStyle='#2f86d6';g.fillRect(-150,-150,300,150+su);g.fillStyle='#8a5a2b';g.fillRect(-150,su,300,150);g.fillStyle='#fff';g.fillRect(-150,su-1,300,2);g.restore();
+  g.strokeStyle='#ffd23f';g.lineWidth=5;g.beginPath();g.moveTo(205,534);g.lineTo(240,534);g.lineTo(255,546);g.lineTo(270,534);g.lineTo(305,534);g.stroke();
+  /* velocità e quota */
+  var vel=v.st==='decollo'?Math.round(Math.min(1,dura/4)*290):v.st==='crociera'?850+Math.round(Math.sin(T)*6):v.st==='atterraggio'?Math.round(Math.max(0,850*q+240*Math.max(0,1-dura/DISCESA))):0;
+  [['km/h',vel,360],['metri',Math.round(q*10500/10)*10,470]].forEach(function(d){g.fillStyle='#0d1219';g.fillRect(d[2],464,96,66);g.fillStyle='#3fe06a';g.font='bold 30px monospace';g.textAlign='center';g.fillText(d[1],d[2]+48,500);g.font='14px Arial';g.fillStyle='#9fb0c8';g.fillText(d[0],d[2]+48,522);});
+  /* mappa al centro */
+  schermo(580,456,300,168,'ROTTA');disegnaRotta(g,580,456,300,168,v.a===null?{da:v.da,u:0,w:0,h:0}:v);
+  /* manopole, quadranti e file di pulsanti finti */
+  for(i=0;i<6;i++){var cx=905+(i%3)*62, cy=484+Math.floor(i/3)*64;g.fillStyle='#10141c';g.beginPath();g.arc(cx,cy,27,0,6.3);g.fill();g.strokeStyle='#c7cedb';g.lineWidth=2;g.beginPath();g.arc(cx,cy,22,0,6.3);g.stroke();var a=Math.sin(T*(.3+i*.17)+i)*1.6-1.57;g.strokeStyle=COL[i%6];g.lineWidth=4;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*19,cy+Math.sin(a)*19);g.stroke();}
+  for(r_=0;r_<2;r_++)for(i=0;i<6;i++)tasto(360+i*34,544+r_*36,28,28,r_*6+i+100);
+  for(i=0;i<14;i++)spia(1105+(i%2)*28,466+Math.floor(i/2)*22,i+7,8);
+  for(r_=0;r_<3;r_++)for(i=0;i<26;i++){if(i>=8&&i<18)continue;tasto(160+i*38,646+r_*25,30,20,r_*26+i+200);}
+  /* le manette in mezzo */
+  g.fillStyle='#1b202a';g.fillRect(588,640,110,80);[610,650].forEach(function(x){var y=v.st==='decollo'?648:v.st==='atterraggio'?690:668;g.fillStyle='#8d95a5';g.fillRect(x+10,y,10,720-y);g.fillStyle='#e8463a';g.fillRect(x,y-10,30,18);});
+  /* chi pilota, di spalle con le cuffie; gli altri sui sedili accanto */
+  function persona_(c,x,y,k,pilota){
+    var P=PERSONAGGI[c.umano.p], r=46*k, dx=pilota?v.sterzo*10:0;
+    g.fillStyle='#1f3f66';g.fillRect(x-r*2,y-r*.1,r*4,r*4);
+    g.fillStyle=P[3];g.beginPath();g.moveTo(x-r*2.1,720);g.lineTo(x-r*1.6,y+r*1.1);g.quadraticCurveTo(x,y+r*.4,x+r*1.6,y+r*1.1);g.lineTo(x+r*2.1,720);g.fill();
+    g.fillStyle=P[1];g.fillRect(x-r*.3+dx,y+r*.4,r*.6,r*.6);
+    [-1,1].forEach(function(l){g.beginPath();g.arc(x+dx+l*r*.9,y,r*.2,0,6.3);g.fill();});
+    g.fillStyle=P[2];g.beginPath();g.arc(x+dx,y-r*.05,r*.95,0,6.3);g.fill();
+    if(pilota){g.lineWidth=r*.2;g.strokeStyle='#11151d';g.beginPath();g.arc(x+dx,y,r*1.08,Math.PI,Math.PI*2);g.stroke();
+      [-1,1].forEach(function(l){g.fillStyle='#11151d';g.beginPath();g.ellipse(x+dx+l*r*1.08,y+r*.05,r*.3,r*.45,0,0,6.3);g.fill();g.fillStyle='#e8463a';g.beginPath();g.arc(x+dx+l*r*1.16,y+r*.05,r*.1,0,6.3);g.fill();});
+      g.lineWidth=r*.1;g.beginPath();g.moveTo(x+dx+r*1.1,y+r*.35);g.quadraticCurveTo(x+dx+r*1.5,y+r*1.1,x+dx+r*.7,y+r*1.05);g.stroke();}
+  }
+  var pil=v.chi, altri=camminatori.filter(function(c){return c!==pil;});
+  /* il volantino */
+  g.save();g.translate(340,640);g.rotate(v.sterzo*.6);g.strokeStyle='#14181f';g.lineWidth=16;g.beginPath();g.moveTo(-105,-30);g.lineTo(-100,20);g.lineTo(100,20);g.lineTo(105,-30);g.stroke();g.lineWidth=22;g.beginPath();g.moveTo(0,20);g.lineTo(0,90);g.stroke();
+  g.fillStyle=PERSONAGGI[pil.umano.p][1];[-104,104].forEach(function(x){g.beginPath();g.arc(x,-16,17,0,6.3);g.fill();});g.restore();
+  persona_(pil,340,606,1,true);
+  altri.slice(0,2).forEach(function(c,i){persona_(c,940+i*190,630,.82,false);});
+  g.font='bold 20px Arial';g.fillStyle='#fff';g.textAlign='center';g.fillText(pil.umano.nome+' · pilota',340,707);
+  altri.slice(0,2).forEach(function(c,i){g.fillText(c.umano.nome,940+i*190,707);});
+  /* scritte */
+  var err=rottaSbagliata(v);
+  var testo=v.st==='chi'?'Chi pilota l\'aereo? Scegliete dal telefono.':v.st==='pronto'?(v.a===null?pil.umano.nome+', scegli dove andare':'Destinazione '+AEREO_NOMI[v.a]+': premi DECOLLA'):v.st==='decollo'?'Decollo!':
+    v.st==='atterraggio'?'Atterraggio a '+AEREO_NOMI[v.a]:v.st==='arrivo'?'Siamo arrivati! Sto preparando '+AEREO_NOMI[v.a]+'…':distanzaVolo(v)<.14?AEREO_NOMI[v.a]+' è qui sotto: premi ATTERRA':Math.abs(err)>.22?(err>0?'Vira a destra ▶':'◀ Vira a sinistra'):'Rotta giusta verso '+AEREO_NOMI[v.a];
+  g.font='bold 30px Arial';var lw=g.measureText(testo).width+44;g.fillStyle='rgba(13,18,25,.82)';g.fillRect(640-lw/2,104,lw,50);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(testo,640,130);g.textBaseline='alphabetic';
+}
+/* il telefono durante il volo: comandi a sinistra, mappa a destra */
+var voloTel=null, timerVolo=null, tocco_=0;
+function chiudiVoloTel(){clearInterval(timerVolo);var d=$('volo');if(d)d.parentNode.removeChild(d);voloTel=null;}
+function voloTelefono(m){
+  if(!m.st){chiudiVoloTel();return;}
+  var d=$('volo');
+  if(!d){
+    d=document.createElement('div');d.id='volo';
+    d.innerHTML='<div class="cmd"><b id="vTit"></b><div id="vScelte"></div><button id="vDec">🛫 DECOLLA</button><button id="vAtt">🛬 ATTERRA</button><div id="vFrecce"><button id="vSx">◀</button><button id="vDx">▶</button></div><button id="vScendi">Scendi dall\'aereo</button><small id="vAiuto"></small></div><div class="map"><canvas id="vMappa" width="520" height="340"></canvas></div>';
+    document.body.appendChild(d);tocco_=0;
+    $('vDec').onclick=function(){chiediSensore();invia({t:'volo',a:'decolla'});};
+    $('vAtt').onclick=function(){invia({t:'volo',a:'atterra'});};
+    $('vScendi').onclick=function(){invia({t:'volo',a:'scendi'});};
+    [['vSx',-1],['vDx',1]].forEach(function(q){var b=$(q[0]);b.addEventListener('pointerdown',function(e){e.preventDefault();if(b.setPointerCapture)b.setPointerCapture(e.pointerId);tocco_=q[1];});
+      ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){b.addEventListener(n,function(){tocco_=0;});});});
+    timerVolo=setInterval(function(){if(voloTel&&voloTel.io&&voloTel.st==='crociera')invia({t:'volo',a:'gira',s:+(tocco_||comandi.s||0).toFixed(2)});},60);
+    if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});
+  }
+  voloTel=m;
+  function vedi(id,si){$(id).style.display=si?'':'none';}
+  $('vTit').textContent=m.st==='chi'?'Chi pilota?':m.io?'✈ Sei il pilota':'✈ Pilota: '+m.pilota;
+  var chiave=m.st==='chi'?'chi|'+m.nomi.join():m.st==='pronto'&&m.io?'dest|'+m.da+'|'+m.a:'', s=$('vScelte');
+  if(s.dataset.k!==chiave){s.dataset.k=chiave;s.innerHTML='';
+    function k(t,msg,scelto){var b=document.createElement('button');b.textContent=t;if(scelto)b.className='oro';b.onclick=function(){invia(msg);};s.appendChild(b);}
+    if(m.st==='chi')m.nomi.forEach(function(n,i){k(n,{t:'volo',a:'pilota',i:i});});
+    else if(chiave){AEREO_NOMI.forEach(function(n,i){if(i!==m.da)k((i?'Stati Uniti · ':'Italia · ')+n,{t:'volo',a:'dest',i:i},m.a===i);});}
+  }
+  vedi('vDec',m.io&&m.st==='pronto');$('vDec').disabled=m.a===null;
+  vedi('vAtt',m.io&&m.st==='crociera');$('vAtt').disabled=!m.atterra;
+  vedi('vFrecce',m.io&&m.st==='crociera');vedi('vScendi',m.st==='chi'||m.st==='pronto');
+  $('vAiuto').textContent=m.st==='decollo'?'Decollo in corso…':m.st==='atterraggio'?'Atterraggio in corso…':m.st==='arrivo'?'Siamo arrivati!':m.st==='crociera'?(m.atterra?'Sei arrivato: premi ATTERRA':!m.io?'Goditi il volo':m.vira>0?'Vira a destra ▶':m.vira<0?'◀ Vira a sinistra':'Rotta giusta! Inclina il telefono per sterzare'):'';
+  var cv=$('vMappa'),g=cv.getContext('2d');
+  disegnaRotta(g,0,0,cv.width,cv.height,{da:m.da,u:m.u,w:m.w,h:m.h});
+}
 /* ---- New York: parcheggi dell'aeroporto, lungomare della Statua, navi e aerei ---- */
 function autoInSosta(v,x,z,verso,col){
   var rot=verso*Math.PI/2, n=[Math.sin(rot),Math.cos(rot)];
@@ -989,13 +1215,24 @@ function autoInSosta(v,x,z,verso,col){
   MAT=0;[-1,1].forEach(function(a){[-1.4,1.4].forEach(function(b){sfera(v,[x+n[0]*b+n[1]*a,0,z+n[1]*b-n[0]*a],.38,.38,.38,[.08,.08,.09],3,6);});});
   muro(x,z,1,0,2.2,1.05);
 }
+/* la scaletta, il tappeto giallo e il cartello davanti alla porta dell'aereo */
+function scalaImbarco(v,c){
+  var p=PORTE_AEREO[c];
+  for(var i=0;i<5;i++)box(v,[p[0]+.35+i*.35,-.25+i*.45,p[1]],[.4,.25,1.6],rgb('#c9ced8'));
+  MAT=8;box(v,[p[0]-1.6,-.36,p[1]],[3.4,.04,3],rgb('#f2c319'));MAT=0;
+  var x=c?13.4:p[0]-1, z=p[1];
+  [-2.6,2.6].forEach(function(a){box(v,[x,2.3,z+a],[.16,5.4,.16],[.3,.33,.38]);muro(x,z+a,1,0,.15,.15);});
+  box(v,[x,5.4,z],[.14,1.2,6],rgb('#14365c'));scritta(v,'IMBARCO',[x-.12,5.4,z],[0,1],.8,[1,1,1]);
+}
 function parcheggiNY(v){
+  scalaImbarco(v,1);
   var tinte=['#c8202f','#1d3f8f','#eeeeee','#222222','#8a929c','#2a7f62','#d98a12','#6a2d8f'], k=0;
   [{l:1,z0:-70,z1:-205},{l:-1,z0:-205,z1:-335}].forEach(function(p){
     var l=p.l;
     MAT=1;quad(v,[l*12.5,-.37,p.z0+4],[l*60,-.37,p.z0+4],[l*60,-.37,p.z1-4],[l*12.5,-.37,p.z1-4],rgb('#55585f'));MAT=0;
     [20,37,42,55].forEach(function(cx,fila){
       for(var z=p.z0;z>=p.z1;z-=3.4){
+        if(l===1&&Math.abs(z+180)<3.5)continue;
         box(v,[l*cx,-.35,z+1.7],[5,.04,.14],[.95,.95,.95]);
         if((k++*7)%10<7)autoInSosta(v,l*cx,z,(fila%2?1:-1)*l,rgb(tinte[(k*3)%8]));
       }
@@ -1051,7 +1288,7 @@ function viaggiatori(){
     var ax=x0+(x1-x0)*u*.8, az=z0+(z1-z0)*u*.8;passanti.push({a:[ax,az],b:[ax+(x1-x0)*.2+(k%2?.5:-.5),az+(z1-z0)*.2],n:(k*5)%12,vel:.9+(k%4)*.15,valigia:true});}}
   if(citta){
     fila(-16,-72,-16,-190,9);fila(-25,-190,-25,-80,7);fila(28.5,-72,28.5,-200,9);fila(48.5,-200,48.5,-75,6);fila(-28.5,-210,-28.5,-330,8);fila(-48.5,-330,-48.5,-212,5);fila(9.5,-60,9.5,-200,6);fila(-9.6,-200,-9.6,-60,6);
-  }else{var x=ALGHERO.x,z=ALGHERO.z;fila(x-9,z-55,x-9,z+30,8);fila(x+14,z+30,x+14,z-55,6);fila(x+22,z-50,x+22,z+40,6);}
+  }else{var x=ALGHERO.x,z=ALGHERO.z;fila(x-4.3,z-55,x-4.3,z+30,8);fila(x+14,z+30,x+14,z-55,6);fila(x+22,z-50,x+22,z+40,6);}
 }
 var modNavi=null, modJet=null, modLampo=null, modValigie=null;
 function preparaExtra(){
@@ -2298,6 +2535,11 @@ function preparaGente(){
     if(bimbo&&k%3===0)passanti.push({a:[a[0]+c.r[0]*l*.8,a[2]+c.r[2]*l*.8],b:[b[0]+c.r[0]*l*.8,b[2]+c.r[2]*l*.8],n:(k*7+5)%12,vel:2.3+(k%3)*.3,bimbo:true});
   }
   if(citta||stazione)viaggiatori();
+  /* nessun passante attraversa i muri di stazioni e aeroporti */
+  passanti=passanti.filter(function(p){
+    for(var i=0;i<=60;i++){var x=p.a[0]+(p.b[0]-p.a[0])*i/60,z=p.a[1]+(p.b[1]-p.a[1])*i/60;
+      if((citta?z>-360:x>300||!!stazione&&Math.hypot(x-stazione.x,z-stazione.z)<50)&&dentroMuro(x,z,.35))return false;}
+    return true;});
 }
 var modPiccoli=null;
 function preparaPiccoli(){
@@ -2624,7 +2866,8 @@ function ciclo(t){
   if(fase==='passeggio'){
     if(prova&&umani[0])umani[0].piedi={x:(tasti.ArrowRight?1:0)-(tasti.ArrowLeft?1:0),y:(tasti.ArrowUp?1:0)-(tasti.ArrowDown?1:0),corri:!!tasti[' ']};
     else if(umani.every(function(u){return u.perso;})){nuovaSala();return;}
-    cammina(dt);suonoTorre();disegnaPiedi();requestAnimationFrame(ciclo);return;
+    if(volo&&volo.st==='arrivo'&&volo.t-volo.t0>.4){sbarco();return;}
+    cammina(dt);suonoTorre();if(volo)disegnaCabina();else disegnaPiedi();requestAnimationFrame(ciclo);return;
   }
   for(var p=Math.ceil(dt/.02),j=0;j<p;j++)passo(dt/p);
   if(fase==='conto'||fase==='gara'){suonoTorre();aggiornaMotori();disegna();informa(t);requestAnimationFrame(ciclo);}
@@ -2715,6 +2958,7 @@ function onda(){
   var i=Math.floor(((AC.currentTime-inizioMare)%bufTorre.duration)*10); return .04+.14*(inviluppo[i]||0);
 }
 function suonoTorre(){
+  if(volo){if(srcTorre){srcTorre.stop();srcTorre=null;}return;}
   if(citta){if(srcTorre){srcTorre.stop();srcTorre=null;}return;}
   if(suonoFatto||!bufTorre||!AC||AC.state!=='running')return;
   if(!(camminatori.length?camminatori:piloti).some(function(a){return a.umano&&a.s>LUNG-520;}))return;
@@ -2851,6 +3095,7 @@ function disegnoAuto(x){
 var codice='', connessi=[];
 function tutti(m){connessi.forEach(function(c){if(c.open)c.send(m);});}
 function nuovaSala(){
+  if(volo)finisciVolo();
   fase='sala'; if(gl)buttaGiocatori(); camminatori=[]; tappa=0; punti={}; if(camp3)ORA=0; if(srcTorre){srcTorre.stop();srcTorre=null;} umani=umani.filter(function(u){return !u.perso&&(!u.conn||u.conn.open);});
   umani.forEach(function(u){u.pronto=false;u.visto=Date.now();});
   $('gl').className='hide'; $('hud').className='hide';
@@ -2913,12 +3158,13 @@ function messaggio(c,m){
   var c=camminatori.filter(function(x){return x.umano===u;})[0];
   if(fase==='passeggio'&&c){
     if(m.t==='piedi')u.piedi={x:Math.max(-1,Math.min(1,+m.x||0)),y:Math.max(-1,Math.min(1,+m.y||0)),corri:!!m.c,retro:!!m.r,piano:!!m.l};
-    if(m.t==='parla')premiAzione(c);
-    if(m.t==='auto')saliScendi(c);
+    if(m.t==='parla'&&!volo)premiAzione(c);
+    if(m.t==='auto'&&!volo)saliScendi(c);
     if(m.t==='scelta')rispondi(c,m.i|0);
     if(m.t==='scrivi')scrivi_(c,m.s);
-    if(m.t==='taxi')rispostaTaxi(c,m);
-    if(m.t==='vai')vaiA(c,m.i|0);
+    if(m.t==='taxi'&&!volo)rispostaTaxi(c,m);
+    if(m.t==='volo')comandoVolo(c,m);
+    if(m.t==='vai'&&!volo)vaiA(c,m.i|0);
     if(m.t==='esci')nuovaSala();
   }
   if(m.t==='in'){u.sterzo=Math.max(-1,Math.min(1,+m.s||0));u.turbo=!!m.b;u.freno=!!m.f;u.piano=!!m.l;u.retro=!!m.r;}
@@ -3132,7 +3378,9 @@ function dalTV(m){
   if(m.t==='citta'){cittaTel=m.i;Array.prototype.forEach.call(document.querySelectorAll('.citta-t'),function(k,i){k.className='citta-t'+(i===m.i?' oro':'');});}
   if(m.t==='taxi')taxiTelefono(m);
   if(m.t==='ora'){ORA=m.i;Array.prototype.forEach.call(document.querySelectorAll('.momento'),function(k,i){k.className='momento'+(i===m.i?' oro':'');});}
-  if(m.t==='sala'){clearInterval(timerInvio);chiudiPiedi();sceltaTelefono();}
+  if(m.t==='volo')voloTelefono(m);
+  if(m.t==='cammina')chiudiVoloTel();
+  if(m.t==='sala'){clearInterval(timerInvio);chiudiVoloTel();chiudiPiedi();sceltaTelefono();}
   if(m.t==='cammina')guidaPiedi();
   if(m.t==='stato'&&$('bParla')){$('bParla').disabled=!m.azione||m.azione==='ASPETTA...';$('bParla').textContent=m.azione||'PARLA';
     $('bParla').className='oro'+(m.guida?' hide':'');$('bCorri').className=m.guida?'hide':'';$('bAuto').className=m.aero?'hide':'';$('bAuto').textContent=m.guida?'Parcheggia e scendi':'🚗 Sali in macchina';$('bCorri').textContent=m.guida?'VELOCE':'CORRI';
@@ -3313,8 +3561,11 @@ function localizza(o){
 /* sposta di (dx,dz) scivolando lungo i muri; restituisce falso se è fermo contro qualcosa */
 function sposta(o,dx,dz,raggio){
   var x=Math.max(-495,Math.min(595,o.X+dx)), z=Math.max(FZ-48,Math.min(246,o.Z+dz));
-  var chiuso=dentroMuro(o.X,o.Z,raggio);
-  if(chiuso||!dentroMuro(x,z,raggio)){o.X=x;o.Z=z;return true;}
+  /* chi si ritrova dentro un muro viene spinto fuori, non lo attraversa */
+  if(dentroMuro(o.X,o.Z,raggio)){
+    for(var r=.3;r<14;r+=.3)for(var k=0;k<16;k++){var a=k*Math.PI/8,nx=o.X+Math.sin(a)*r,nz=o.Z+Math.cos(a)*r;if(!dentroMuro(nx,nz,raggio)){o.X=nx;o.Z=nz;return true;}}
+  }
+  if(!dentroMuro(x,z,raggio)){o.X=x;o.Z=z;return true;}
   if(!dentroMuro(x,o.Z,raggio)){o.X=x;return true;}
   if(!dentroMuro(o.X,z,raggio)){o.Z=z;return true;}
   return false;
@@ -3431,6 +3682,7 @@ function acquaVicina(c){
 function azione(c){
   if(c.guida||c.parla||c.inTreno)return null;
   if(c.pesca)return c.pesca.stato==='abbocca'?'TIRA!':c.pesca.stato==='attesa'?'ASPETTA...':'RILANCIA';
+  if(salitaAereo(c))return 'SALI SULL\'AEREO';
   if(c.vicino)return c.vicino.casa?'ENTRA':'PARLA';
   if(salitaTreno(c))return 'SALI SUL TRENO';
   return c.acqua!==null?'PESCA':null;
@@ -3449,6 +3701,7 @@ function lancia(c){
 }
 function premiAzione(c){
   if(c.parla||c.guida||c.dentro||c.inTreno)return;
+  if(!c.pesca&&salitaAereo(c)){imbarco(c);return;}
   var tr=!c.vicino&&!c.pesca&&salitaTreno(c);
   if(tr){c.inTreno={verso:tr,t0:tempo};c.v=0;c.vicino=null;return;}
   var P=c.pesca;
@@ -3519,6 +3772,7 @@ function avviaPasseggio(){
 }
 function cammina(dt){
   tempo+=dt;
+  if(volo){volaVolo(dt);return;}
   camminatori.forEach(function(c){
     var u=c.umano, i=u.piedi||{x:0,y:0};
     if(c.pesca){
@@ -3605,7 +3859,8 @@ function rispostaLibera(c,testo){
   if(ha(/buon anno|capodanno|anno nuovo/))return 'Buon anno anche a te! Che ti porti tante belle corse.';
   if(ha(/natale|befana|regal/))return 'Le feste a Porto Torres sono belle: luci, dolci e tutti in giro. E per la Befana si aspettano le calze!';
   if(ha(/compleanno|auguri/))return 'Tantissimi auguri! Ti meriti una pastina da Cristallo.';
-  if(ha(/aereo|volare|pilot/))return 'L\'aereo è fermo all\'aeroporto di Alghero: per ora non si pilota.';
+  if(ha(/aereo|volare|pilot/))return 'L\'aereo parte dall\'aeroporto di Alghero: prendi il treno, poi sali dalla scaletta con il cartello IMBARCO.';
+  if(inAeroporto(c)&&chiedeDove&&!ha(/treno|stazione|aeroporto/))return 'Da qui in città si torna col treno: è proprio qui di fronte.';
   if(ha(/aeroporto|alghero|treno|stazione|ferrovi/))return chiedeDove&&stazione?versoLuogo(c,'la stazione',stazione.s):'Dalla stazione di Porto Torres parte il treno per l\'aeroporto di Alghero. La vedi anche sulla mappa.';
   if(ha(/come ti chiami|il tuo nome|chi sei/))return a.gruppo?'Siamo i bambini dell\'aquilone!':/^Da /.test(io)?'Chiamami pure come vuoi: lavoro da '+io.slice(3)+'.':'Sono '+io+'. Piacere di conoscerti!';
   if(ha(/quanti anni hai|che eta/))return bimbo?'Ho otto anni, quasi nove!':'Eh, certe cose non si chiedono! Diciamo abbastanza.';
@@ -3808,7 +4063,7 @@ function disegnaPiedi(){
     var h=$('hud').children[i];
     if(h){
       var az=azione(c), avviso=c.avviso&&tempo<c.avviso.fino;
-      h.querySelector('.zona').textContent=c.parla?'':c.guida?Math.round(Math.abs(c.v)*3.6)+' km/h · '+(negozioVicino(c.s)||(nelParcheggio(c.X,c.Z,0)?'Parcheggio del porto':zona(c.s))):c.vicino?'Premi '+az+': '+c.vicino.nome:az==='PESCA'?'Qui si può pescare: premi PESCA':negozioVicino(c.s)||zona(c.s);
+      h.querySelector('.zona').textContent=c.parla?'':c.guida?Math.round(Math.abs(c.v)*3.6)+' km/h · '+(negozioVicino(c.s)||(nelParcheggio(c.X,c.Z,0)?'Parcheggio del porto':zona(c.s))):az&&az.indexOf('SALI')===0?'Premi '+az:c.vicino?'Premi '+az+': '+c.vicino.nome:az==='PESCA'?'Qui si può pescare: premi PESCA':negozioVicino(c.s)||zona(c.s);
       h.querySelector('.fps').textContent=fps?fps+' fps':'';
       var tx=c.taxi&&c.taxi.st, frase=tx==='arriva'&&c.taxi.chiamato?'Arrivo subito!':tx==='chiede'?'Hai bisogno di un passaggio?':tx==='aspetta'?'Perfetto! Sali, premi il pulsante sul telefono.':tx==='scegli'?'Dove ti porto? Scegli dal telefono.':'';
       if(tx==='viaggio')h.querySelector('.zona').textContent='Taxi per '+c.taxi.nome+' · '+zona(c.s);
