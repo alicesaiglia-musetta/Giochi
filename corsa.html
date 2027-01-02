@@ -435,7 +435,7 @@ function postiNegozi(){
 /* le scritte delle insegne: un solo disegno con una riga per negozio */
 function disegnaInsegne(){
   var cv=document.createElement('canvas');cv.width=cv.height=citta?2048:1024;var g=cv.getContext('2d');
-  if(citta){if(!g.roundRect)g.roundRect=function(x,y,w,h){this.rect(x,y,w,h);};manifesti(g);}
+  if(citta){if(!g.roundRect)g.roundRect=function(x,y,w,h){this.rect(x,y,w,h);};manifesti(g);insegneVetrine(g);}
   (citta?[['NEW YORK AIRPORT','#1d2f5c'],['BROADWAY','#6e1420'],['PIZZA','#1f4d33'],['HOT DOG','#8a5214'],['MUSICAL','#33234f'],['I LOVE NY','#17181c'],['BIG APPLE','#5e1a1a'],['DINER','#134a58'],['SHOW TONIGHT','#4a1b35'],['NEW YORK','#17181c']].map(function(q){return [q[0],'','',q[1]];}):NEGOZI.concat([['Basilica di San Gavino','','','#6b5434']])).forEach(function(n,i){
     var y=i*102;
     g.fillStyle=n[3];g.fillRect(0,y,1024,102);
@@ -601,7 +601,8 @@ function mondoNY(){
   ponteBrooklyn(v);
   /* grattacieli */
   var vetri=['#8d9aa6','#a7b0b8','#bcae98','#8a6258','#6f7d8e','#cfc8ba','#5b6a74','#a98f75','#90959b'];
-  for(i=4;i<camp.length-10;i+=8){[-1,1].forEach(function(l){
+  negoziNY=[]; var passata=0;
+  for(i=4;i<camp.length-10;i+=8){passata++;[-1,1].forEach(function(l){
     var c=camp[i], z0=c.p[2];
     if(z0>-900||z0<PONTE[0]+10)return;
     var tempi=z0<-1400&&z0>-1800;
@@ -610,6 +611,11 @@ function mondoNY(){
       var w=11+caso()*3, h=(fila?34:18)+caso()*(fila?46:24), col=vetri[Math.floor(caso()*vetri.length)];
       if(!libero(x,z,14)||(x>c.p[0]&&z>-1260&&z<-1085))return;
       grattacielo(x,z,w,h,Math.atan2(c.f[0],c.f[2]),col,fila);
+      var nv=negoziNY.length;
+      if(!fila&&nv<VETRINE.length&&z0<-1370&&z0>PONTE[0]+20&&l===(nv%2?1:-1)&&passata-(nv?negoziNY[nv-1].passata:-9)>=2){
+        var n=[-c.r[0]*l,-c.r[2]*l];
+        vetrinaNY(v,nv,x,z,w,n); negoziNY.push({i:nv,s:i*PASSO,x:x+n[0]*w/2,z:z+n[1]*w/2,passata:passata});
+      }
       if(tempi&&!fila){cartellone(v,x,z,w,[-c.r[0]*l,-c.r[2]*l],c.p[1],(i/8+(l>0?3:0))|0);}
     });
   });}
@@ -647,11 +653,12 @@ function mondoNY(){
   });}
   /* sull'altra riva e dietro l'aeroporto: la città lontana */
   for(i=0;i<60;i++){var x=(i%2?1:-1)*(95+caso()*130), z=-900-caso()*1100;grattacielo(x,z,13,30+caso()*55,0,vetri[i%vetri.length],2);}
-  /* lampioni e semafori */
+  /* lampioni */
   for(i=10;i<camp.length-8;i+=9){
     var c=camp[i], l=(i/9)%2?1:-1, x=c.p[0]+c.r[0]*l*10.2, z=c.p[2]+c.r[2]*l*10.2, y=c.p[1];
     box(v,[x,y+2.8,z],[.2,5.8,.2],rgb('#2f4f46'));MAT=10;sfera(v,[x,y+5.9,z],.35,.35,.35,rgb('#ffe9a0'),4,6);MAT=0;
   }
+  arredoNY(v);
   isolaStatua(v,statuaX(),FZ-85);libertà(v,statuaX(),FZ-85);
   parcheggiNY(v);lungomareNY(v);
   /* archi di partenza e arrivo */
@@ -725,17 +732,145 @@ function palazzoNY(v,x,z,w,h,rot,c,fila){
     MAT=0;R(f,0,base,w+.3,.4,.16,chiaro);
   }
   /* scale antincendio sui palazzi di mattoni */
-  if(stile===1&&fila===0)for(var y=base+piano;y<alto-3;y+=piano){var nero=[.12,.12,.13];
+  if(stile!==0&&fila===0)for(var y=base+piano;y<alto-3;y+=piano){var nero=[.12,.12,.13];
     for(var f=0;f<4;f+=1){if(f===2)continue;
       quad(v,F(f,-w*.28,y,0),F(f,w*.28,y,0),F(f,w*.28,y,.9),F(f,-w*.28,y,.9),nero);
       R(f,0,y+.95,w*.56,.09,.9,nero);for(var k=-3;k<=3;k++)R(f,k*w*.093,y+.48,.06,.96,.9,nero);
       tubo(v,F(f,-w*.2,y,.7),F(f,w*.2,y+piano,.7),.07,.07,nero,3);}}
   /* sul tetto: la cisterna di legno o gli impianti */
-  if(caso_%2===0&&h<60){var tx=x+co*w*.18, tz=z-si*w*.18, t=h>alto?w*.34:w*.5;
+  if(caso_%3!==2&&h<75){var tx=x+co*w*.18, tz=z-si*w*.18, t=h>alto?w*.34:w*.5;
     tx=x+co*t*.3;tz=z-si*t*.3;
     MAT=0;[-1,1].forEach(function(a){[-1,1].forEach(function(b){box(v,[tx+a*1.1,h+1.1,tz+b*1.1],[.18,2.4,.18],[.2,.2,.22]);});});
     MAT=15;prisma(v,[tx,h+2.2,tz],1.7,3,10,[.52,.34,.2]);MAT=3;prisma(v,[tx,h+5.2,tz],1.9,1.3,10,[.3,.3,.33],.1);MAT=0;}
   else {box(v,[x,h+1.2,z],[w*.3,2.4,w*.3],[.55,.57,.6],rot);tubo(v,[x,h+2.4,z],[x,h+8,z],.12,.04,[.5,.5,.55],4);}
+}
+/* ---------- New York: le vetrine dei negozi (solo i nomi, scritti in caratteri normali) ---------- */
+var VETRINE=[['Dior','moda','#f4efe6','#151515'],['Yves Saint Laurent','moda','#111111','#f4f1ea'],['Chanel','moda','#f7f6f2','#111111'],['Sephora','trucchi','#101010','#ffffff'],['Apple','tecno','#e9eaec','#1d1d1f'],['Nike','scarpe','#17181c','#ffffff'],['McDonald\'s','panino','#8c1c13','#ffffff'],['Burger King','panino','#5a2a17','#fbe9c6'],['KFC','pollo','#a81424','#ffffff']];
+var negoziNY=[], vapori=[];
+function vetrinaNY(v,i,x,z,w,n){
+  var N=VETRINE[i], fondo=rgb(N[2]), chiaro=N[1]==='tecno'||N[2]>'#d', t=[-n[1],n[0]], rot=Math.atan2(n[0],n[1]), W=w-.6, d=1.35, k, e;
+  function P(a,b,y){return [x+n[0]*(w/2+b)+t[0]*a,y,z+n[1]*(w/2+b)+t[1]*a];}
+  function F(a,b,y,l,al,c){quad(v,P(a+l/2,b,y-al/2),P(a-l/2,b,y-al/2),P(a-l/2,b,y+al/2),P(a+l/2,b,y+al/2),c);}
+  MAT=0;box(v,P(0,d/2,2.3),[W,5.4,d],fondo,rot);box(v,P(0,d/2+.08,5.05),[W+.3,.16,d+.2],mul(fondo,.75),rot);
+  muro(x+n[0]*(w/2+d/2),z+n[1]*(w/2+d/2),t[0],t[1],W/2,d/2);
+  /* la vetrina accesa e la porta */
+  var vx=-1, vl=W-3.4;
+  MAT=10;F(vx,d+.02,1.75,vl,2.9,N[1]==='tecno'?[.96,.97,1]:N[1]==='panino'||N[1]==='pollo'?[1,.88,.6]:[.99,.94,.82]);
+  MAT=0;for(e=0;e<=3;e++)F(vx-vl/2+e*vl/3,d+.06,1.75,.07,2.9,[.22,.22,.24]);
+  F(W/2-1.4,d+.02,1.55,1.9,3.1,[.2,.22,.25]);MAT=10;F(W/2-1.4,d+.05,1.65,1.5,2.5,[.95,.87,.66]);MAT=0;F(W/2-1.4,d+.08,1.6,.07,2.7,[.22,.22,.24]);
+  function banco(a,h,c){box(v,P(a,d+.22,h/2),[.9,h,.36],c,rot);}
+  for(e=0;e<3;e++){var a=vx-vl/3+e*vl/3;
+    if(N[1]==='moda'){var q=P(a-.55,d+.3,.2);omino(v,q[0],q[1],q[2],rot,(i*3+e*4+1)%12,0);
+      banco(a+.6,.9,[.86,.83,.78]);box(v,P(a+.6,d+.24,1.12),[.5,.34,.22],rgb(['#111111','#b08a5a','#8c1c2b'][e]),rot);box(v,P(a+.6,d+.24,1.38),[.28,.16,.05],[.75,.62,.3],rot);}
+    else if(N[1]==='trucchi'){for(k=0;k<3;k++){F(a,d+.07,.75+k*.75,vl/3-.5,.07,[.08,.08,.08]);for(var j=-4;j<=4;j++)box(v,P(a+j*.2,d+.12,.95+k*.75),[.11,.3+((j+k+8)%3)*.07,.1],rgb(['#d6336c','#111111','#e8590c','#9c36b5','#f2c94c'][(j+k*2+e+10)%5]),rot);}}
+    else if(N[1]==='tecno'){banco(a,.85,[.72,.55,.36]);[-.25,.25].forEach(function(q){box(v,P(a+q,d+.26,1.12),[.22,.42,.04],[.1,.11,.14],rot);MAT=10;box(v,P(a+q,d+.285,1.12),[.18,.36,.01],[.45,.68,.95],rot);MAT=0;});
+      box(v,P(a,d+.08,2.35),[1.2,.75,.05],[.12,.13,.16],rot);MAT=10;box(v,P(a,d+.11,2.35),[1.1,.65,.01],rgb(['#5b8def','#b57edc','#4fb3a9'][e]),rot);MAT=0;}
+    else if(N[1]==='scarpe'){for(k=0;k<3;k++){F(a,d+.07,.7+k*.8,vl/3-.5,.08,[.25,.26,.3]);[-.45,.45].forEach(function(q){var c=rgb(['#e8590c','#f1f3f5','#1c7ed6','#2b8a3e','#111111'][(e*2+k+(q>0?1:0))%5]);box(v,P(a+q,d+.18,.86+k*.8),[.6,.18,.24],c,rot);box(v,P(a+q-.13,d+.18,1.02+k*.8),[.3,.18,.22],c,rot);box(v,P(a+q,d+.18,.76+k*.8),[.62,.05,.25],[.95,.95,.95],rot);});}}
+    else {banco(a,.85,mul(fondo,.9));
+      if(N[1]==='pollo'){var q=P(a,d+.25,1.13);prisma(v,[q[0],.86,q[2]],.2,.55,10,[.86,.2,.16],.3);[-.12,0,.13].forEach(function(o,j){sfera(v,[q[0]+t[0]*o,1.46+(j%2)*.08,q[2]+t[1]*o],.14,.12,.14,[.8,.52,.2],4,6);});}
+      else {var q=P(a-.12,d+.25,1);[[.9,.26,[.85,.56,.22]],[1.02,.27,[.28,.6,.2]],[1.09,.25,[.4,.18,.1]],[1.17,.27,[.98,.76,.2]]].forEach(function(s){prisma(v,[q[0],s[0]-.04,q[2]],s[1],.08,10,s[2]);});sfera(v,[q[0],1.24,q[2]],.27,.16,.27,[.87,.6,.25],4,8);
+        box(v,P(a+.34,d+.25,1.05),[.22,.3,.16],[.75,.12,.1],rot);[-.06,0,.06].forEach(function(o){box(v,P(a+.34+o,d+.25,1.3),[.035,.26,.035],[.98,.82,.3],rot);});}
+      box(v,P(a,d+.08,2.5),[1.3,.6,.05],[.15,.1,.08],rot);MAT=10;for(k=0;k<3;k++)box(v,P(a-.4+k*.4,d+.11,2.5),[.28,.3,.01],[.98,.75,.35],rot);MAT=0;}
+  }
+  /* l'insegna */
+  var top=1280+i*84, v0=(top+1)/2048, v1=(top+79)/2048, sw=Math.min(W-.4,11.5), m=MAT; MAT=12;
+  var a0=P(sw/2,d+.06,3.5),a1=P(-sw/2,d+.06,3.5),a2=P(-sw/2,d+.06,4.75),a3=P(sw/2,d+.06,4.75), nn=[n[0],0,n[1]];
+  [[a0,.5,v1],[a1,1,v1],[a2,1,v0],[a0,.5,v1],[a2,1,v0],[a3,.5,v0]].forEach(function(q){ver(v,q[0],nn,[q[1],q[2],0]);});
+  MAT=m;
+}
+function insegneVetrine(g){
+  VETRINE.forEach(function(N,i){
+    var y=1280+i*84; g.fillStyle=N[2];g.fillRect(1024,y,1024,80);
+    g.fillStyle=N[3];g.textAlign='center';g.textBaseline='middle';
+    var serif=N[1]==='moda', testo=N[1]==='moda'||N[0]==='Sephora'||N[0]==='KFC'?N[0].toUpperCase():N[0];
+    g.font=(serif?'58px Georgia':'bold 58px Arial');g.fillText(testo,1536,y+43,900);
+  });
+}
+/* ---------- New York: semafori, idranti, tombini col vapore, carretti degli hot dog, metropolitana ---------- */
+function arredoNY(v){
+  var ultimoS=-99, ultimoI=-99, ultimoV=-99, nero=[.08,.08,.09], giallo=rgb('#e0a800');
+  vapori=[];
+  for(var i=12;i<camp.length-30;i++){
+    var c=camp[i], z=c.p[2], y=c.p[1]-.1, rot=Math.atan2(c.f[0],c.f[2]);
+    if(z<PONTE[0]+6&&z>PONTE[3]-6)continue;
+    function L(x,h,avanti){return [c.p[0]+c.r[0]*x+c.f[0]*(avanti||0),y+h,c.p[2]+c.r[2]*x+c.f[2]*(avanti||0)];}
+    /* semafori gialli col braccio sopra la strada */
+    if(i-ultimoS>38&&z<-200){ultimoS=i;[-1,1].forEach(function(l){
+      var b=L(l*9.3,0);tubo(v,b,L(l*9.3,5.6),.13,.11,giallo,6);tubo(v,L(l*9.3,5.4),L(l*5,5.6),.07,.07,giallo,5);
+      box(v,L(l*4.8,5.2),[.38,1.1,.34],giallo,rot);MAT=10;[[5.55,[1,.15,.1]],[5.2,[.5,.38,.05]],[4.85,[.06,.3,.1]]].forEach(function(q){[-.2,.2].forEach(function(a){sfera(v,L(l*4.8,q[0],a),.12,.12,.06,q[1],4,8);});});MAT=0;
+    });}
+    /* idranti rossi sul marciapiede, uno di qua e uno di là */
+    if(i-ultimoI>23){ultimoI=i;var l=(i%2?1:-1), q=L(l*8.9,0), rosso=rgb('#c92a2a');
+      prisma(v,[q[0],y,q[2]],.24,.62,8,rosso);sfera(v,[q[0],y+.64,q[2]],.23,.17,.23,rosso,4,8);prisma(v,[q[0],y+.76,q[2]],.07,.12,6,[.75,.75,.78]);tubo(v,L(l*8.62,.4),L(l*9.18,.4),.1,.1,rosso,6);}
+    /* tombini fumanti: ogni tanto con la tipica canna bianca e arancione */
+    if(i-ultimoV>52){ultimoV=i;var l=((i>>3)%2?1:-1), q=L(l*5.4,.14);prisma(v,[q[0],c.p[1]+.005,q[2]],.6,.025,12,nero);
+      if((i>>4)%2){var b=L(l*8.5,0);for(var k=0;k<5;k++)prisma(v,[b[0],y+k*.44,b[2]],.3,.44,10,k%2?[.96,.96,.96]:rgb('#e8590c'));vapori.push([b[0],y+2.3,b[2]]);}
+      else vapori.push([q[0],c.p[1]+.1,q[2]]);}
+  }
+  [[-170,1],[-610,-1],[-1170,1],[-1522,1],[-1760,-1],[-2720,1]].forEach(function(h,k){carrettoNY(v,sDiZ(h[0])+3,h[1],k);});
+  [-372,-1215,-2560].forEach(function(z){metroNY(v,sDiZ(z));});
+}
+function carrettoNY(v,s,l,k){
+  var q=punto(s), x=q.p[0]+q.r[0]*l*9.9, z=q.p[2]+q.r[2]*l*9.9, y=q.p[1]-.1, rot=Math.atan2(q.f[0],q.f[2]), acc=[.76,.78,.82];
+  function P(a,h,f){return [x+q.r[0]*l*a+q.f[0]*f,y+h,z+q.r[2]*l*a+q.f[2]*f];}
+  MAT=6;box(v,P(0,.85,0),[1,.8,1.9],acc,rot);MAT=0;box(v,P(0,1.3,0),[1.08,.1,2],[.35,.37,.4],rot);
+  [-.7,.7].forEach(function(f){tubo(v,P(-.56,.33,f),P(.56,.33,f),.33,.33,[.08,.08,.09],10);});
+  box(v,P(-.52,.85,0),[.04,.45,1.5],rgb('#c92a2a'),rot);
+  [-.5,0,.5].forEach(function(f){sfera(v,P(0,1.43,f),.16,.09,.22,[.86,.6,.28],4,8);box(v,P(0,1.51,f),[.09,.08,.4],[.7,.2,.12],rot);});
+  tubo(v,P(0,1.3,0),P(0,2.75,0),.04,.04,acc,5);
+  for(var e=0;e<8;e++){var a=e*.785,b=a+.785,c=e%2?rgb('#f2c319'):rgb('#1c7ed6');tri(v,P(0,3.15,0),P(Math.cos(a)*1.3,2.65,Math.sin(a)*1.3),P(Math.cos(b)*1.3,2.65,Math.sin(b)*1.3),c);}
+  var o=P(.85,0,.2);omino(v,o[0],o[1],o[2],Math.atan2(-q.r[0]*l,-q.r[2]*l),(k*5+2)%12,0);
+  muro(x,z,q.f[0],q.f[2],1.05,.6);
+}
+/* l'ingresso della metropolitana: scale, ringhiera verde, due lampade e il cartello */
+function metroNY(v,s){
+  for(var giro_=0;giro_<12;giro_++)for(var l=1;l>=-1;l-=2){
+    var q=punto(s+giro_*7), x=q.p[0]+q.r[0]*l*10, z=q.p[2]+q.r[2]*l*10, y=q.p[1]-.1, f=[q.f[0],q.f[2]];
+    if(dentroMuro(x,z,2.6))continue;
+    var rot=Math.atan2(f[0],f[1]), verde=rgb('#1f6f43');
+    var P=function(a,h,b){return [x+q.r[0]*l*a+f[0]*b,y+h,z+q.r[2]*l*a+f[1]*b];};
+    MAT=0;for(var k=0;k<7;k++){var g=.34-k*.045;quad(v,P(-.75,.02,-1.9+k*.5),P(.75,.02,-1.9+k*.5),P(.75,.02,-1.4+k*.5),P(-.75,.02,-1.4+k*.5),[g,g,g*1.05]);box(v,P(0,.035,-1.4+k*.5),[1.5,.03,.07],[.55,.52,.3],rot);}
+    [-.85,.85].forEach(function(a){for(var b=-1.9;b<=1.6;b+=.5)box(v,P(a,.55,b),[.07,1.1,.07],verde,rot);box(v,P(a,1.1,-.15),[.1,.1,3.6],verde,rot);});
+    box(v,P(0,.55,1.65),[1.8,1.1,.12],verde,rot);
+    [-.85,.85].forEach(function(a){tubo(v,P(a,0,-1.95),P(a,2.3,-1.95),.07,.07,verde,6);MAT=10;sfera(v,P(a,2.5,-1.95),.22,.22,.22,[.35,.95,.5],5,8);MAT=0;});
+    box(v,P(0,2,-1.95),[1.7,.45,.08],[.07,.07,.08],rot);
+    /* il cartello si legge da tutti e due i versi */
+    [-1,1].forEach(function(k){var c=P(0,2,-1.95+k*.08);scritta(v,'METRO',c,[-k*f[1],k*f[0]],.3,[1,1,1]);});
+    muro(x,z,f[0],f[1],1.95,.9);return;
+  }
+}
+function disegnaVapore(occhio,T){
+  if(!citta||!modMobili)return;
+  var vicini=vapori.filter(function(p){return vicinoA(p[0],p[2],occhio,90);}); if(!vicini.length)return;
+  gl.enable(gl.BLEND);gl.depthMask(false);gl.uniform1f(loc.A,.13);
+  vicini.forEach(function(p,j){for(var i=0;i<4;i++){var f=(T*.35+i/4+j*.13)%1, k=.16+f*.5;
+    disegnaMaglia(modMobili.fumo,[k,0,0,0,0,k,0,0,0,0,k,0,p[0]+Math.sin(T+i*2)*f*.5,p[1]+f*2.2,p[2]+Math.cos(T*.7+i)*f*.5,1]);}});
+  gl.uniform1f(loc.A,1);gl.depthMask(true);gl.disable(gl.BLEND);
+}
+/* ---------- il traffico di New York: berline, furgoni e autobus (i taxi sono a parte) ---------- */
+function veicoloNY(tipo,col){
+  var v=[], nero=[.07,.07,.08], vetro=[.16,.22,.3];
+  function ruote(x,zz,r){[-x,x].forEach(function(a){zz.forEach(function(z){tubo(v,[a-.17,r,z],[a+.17,r,z],r,r,nero,10);[-.17,.17].forEach(function(d){for(var k=0;k<10;k++){var a0=k*.6283,a1=a0+.6283;tri(v,[a+d,r,z],[a+d,r+Math.sin(a0)*r,z+Math.cos(a0)*r],[a+d,r+Math.sin(a1)*r,z+Math.cos(a1)*r],nero);}});sfera(v,[a+Math.sign(a)*.18,r,z],.04,r*.5,r*.5,[.7,.72,.76],4,8);});});}
+  function fari(x,y,avanti,dietro){MAT=10;[-x,x].forEach(function(a){box(v,[a,y,avanti],[.34,.18,.06],[1,.97,.82]);box(v,[a,y,dietro],[.34,.18,.06],[.9,.1,.08]);});MAT=0;}
+  if(tipo==='berlina'){
+    MAT=6;guscio(v,[[-2.2,.82,.4,.95],[-1.9,.98,.34,1.08],[-.6,1,.34,1.05],[1,1,.34,1.02],[1.9,.92,.36,.9],[2.25,.7,.45,.74]],col,12);
+    MAT=9;guscio(v,[[-1.35,.86,1,1.12],[-.85,.86,1,1.6],[.45,.86,1,1.62],[1.15,.84,.98,1.06]],vetro,8);
+    MAT=6;box(v,[0,1.66,-.2],[1.5,.08,1.3],col);[-.86,.86].forEach(function(a){box(v,[a,1.32,-.2],[.05,.6,.12],col);});
+    MAT=0;ruote(.96,[-1.4,1.4],.42);fari(.55,.72,2.26,-2.22);
+  } else if(tipo==='furgone'){
+    MAT=6;box(v,[0,1.55,-.7],[2.2,2.2,3.6],col);box(v,[0,1,1.75],[2.15,1.1,1.3],col);box(v,[0,2.2,1.4],[2.05,.12,.7],col);
+    MAT=9;box(v,[0,1.85,1.65],[2.02,.62,.9],vetro);MAT=0;box(v,[0,.52,0],[2.24,.16,5],nero);
+    [-1.11,1.11].forEach(function(a){box(v,[a,1.5,-.7],[.02,.35,3.3],[.2,.34,.6]);});
+    ruote(1.02,[-1.6,1.7],.44);fari(.7,1,2.42,-2.52);
+  } else {
+    MAT=6;box(v,[0,1.05,0],[2.45,1.3,9.4],col);box(v,[0,2.98,0],[2.45,.36,9.4],col);box(v,[0,3.25,-.8],[1.8,.22,4],[.8,.82,.85]);
+    MAT=9;box(v,[0,2.25,0],[2.4,1.12,9.36],vetro);
+    MAT=6;for(var z=-4.6;z<5;z+=1.5)box(v,[0,2.25,z],[2.46,1.12,.14],col);
+    MAT=0;box(v,[0,1.35,0],[2.48,.34,9.42],rgb('#1c4f9c'));
+    MAT=10;box(v,[0,2.98,4.72],[1.6,.26,.04],[1,.66,.18]);MAT=0;
+    ruote(1.13,[-3,3.1],.52);fari(.8,.85,4.72,-4.72);
+  }
+  MAT=0;return v;
 }
 /* un cartello luminoso con la scritta: n è il verso in cui guarda */
 function insegnaNY(v,p,n,l,al,riga){
@@ -936,10 +1071,13 @@ function abitantiNY(metti){
   m('Grace',PONTE[3]-70,-1,5,'Benvenuto a Brooklyn!',[['Quando fu aperto il ponte?','Nel 1883. Per l\'epoca era il ponte sospeso più lungo del mondo.'],['Che fiume è?','L\'East River. In realtà è un braccio di mare.']]);
   m('Sam, il marinaio',FZ+70,1,4,'La vedi laggiù? È la Statua della Libertà.',[['Chi l\'ha regalata?','La Francia, agli Stati Uniti. Fu inaugurata nel 1886.'],['Perché è verde?','È di rame: con il tempo e l\'aria di mare è diventata verde.']]);
 }
+function doveNY(c,o){var d=o.s-c.s;return VETRINE[o.i][0]+'? '+(Math.abs(d)<50?'È qui accanto.':'A Times Square, circa '+metri(d)+' '+verso_(d)+'.');}
 function rispostaNY(c,t,a){
   function ha(r){return r.test(t);}
   if(ha(/aereo|volare|pilot|alghero|tornare/))return 'Per tornare vai al parcheggio dell\'aeroporto: segui il cartello IMBARCO e sali sull\'aereo.';
   if(ha(/succed|perche (tutti )?(fann|fotograf)|foto/))return 'Intorno alla Statua ci sono le navi in parata, e sul lungomare tutti scattano foto!';
+  var marchi=[/dior/,/saint|laurent|ysl/,/chanel/,/sephora|trucc|profum/,/apple|iphone|telefon/,/nike|scarp/,/mc ?donald|mc /,/burger|king/,/kfc|pollo/];
+  for(var j=0;j<negoziNY.length;j++)if(ha(marchi[negoziNY[j].i]))return doveNY(c,negoziNY[j]);
   var dove=ha(/ dove|come (si )?(arriv|va a|faccio)|strada|indicazion|quanto (e )?lontan|cerco |portami/);
   var luoghi=[[/aeroport|aereo/,0,'Da qui si torna a casa. Il volo nel gioco arriverà più avanti.'],[/central|parco/,1,'Central Park è il polmone verde della città: alberi, laghetto e scoiattoli.'],[/empire|grattaciel/,2,'L\'Empire State Building è del 1931 e con l\'antenna supera i 440 metri.'],[/times|broadway|cartellon|luci/,3,'Times Square: cartelloni accesi giorno e notte, e i teatri di Broadway.'],[/ponte/,4,'Il Ponte di Brooklyn è del 1883 e passa sopra l\'East River.'],[/brooklyn|mattoni/,5,'Brooklyn ha le case di mattoni con le scalette davanti.'],[/statua|liberta/,6,'La Statua della Libertà fu un regalo della Francia, inaugurata nel 1886.']];
   for(var i=0;i<luoghi.length;i++)if(ha(luoghi[i][0])){
@@ -3035,7 +3173,7 @@ function disegna(){
     });
     disegnaGente(a); disegnaAbitanti(a.pos||punto(a.s).p,scala<.65?45:75);
     var TT=performance.now()/1000; disegnaPorto(occhio,TT); disegnaGabbiani(occhio,TT);
-    disegnaStatua(occhio,TT); disegnaAereo(a,(a.pos||punto(a.s).p)[0],(a.pos||punto(a.s).p)[2],Math.atan2(punto(a.s).f[0],punto(a.s).f[2]));
+    disegnaStatua(occhio,TT); disegnaVapore(occhio,TT); disegnaAereo(a,(a.pos||punto(a.s).p)[0],(a.pos||punto(a.s).p)[2],Math.atan2(punto(a.s).f[0],punto(a.s).f[2]));
     piloti.forEach(function(b,k){
       if(Math.abs(b.s-a.s)>170)return;
       /* chi sta subito dietro coprirebbe la visuale: si vede in trasparenza, sfumando */
@@ -3683,7 +3821,8 @@ function indicazioni(c){
   return Math.abs(d)<60?'Sei già arrivato: '+q[0]+' è proprio qui!':'Per '+q[0]+' vai '+verso_(d)+': sono circa '+metri(d)+'.';
 }
 function doveNegozio(c){
-  if(citta)return 'I negozi più famosi sono intorno a Times Square.';
+  if(citta){if(!negoziNY.length)return 'I negozi più famosi sono intorno a Times Square.';
+    c.giroNeg=((c.giroNeg===undefined?0:c.giroNeg)+1)%negoziNY.length;return doveNY(c,negoziNY[c.giroNeg]);}
   if(!negozi.length)return 'Qui vicino non ne conosco.';
   c.giroNeg=((c.giroNeg===undefined?Math.floor(Math.random()*negozi.length):c.giroNeg)+1)%negozi.length;
   var o=negozi[c.giroNeg], q=punto(o.s), lato=dot(sub([o.x,q.p[1],o.z],q.p),q.r)>0?'destra':'sinistra', d=o.s-c.s;
@@ -3817,7 +3956,7 @@ function preparaAuto(){
     v=[];sfera(v,[0,.04,0],.11,.11,.11,[.9,.1,.08],5,8);sfera(v,[0,.14,0],.06,.06,.06,[1,1,1],4,6);modSugaro=maglia(v);}
   /* gente che va in giro in macchina, nei due sensi */
   preparaTraffico();
-  if(citta&&!modTaxi)modTaxi=modelloTaxi(2);
+  if(citta&&!modTaxi)modTaxi=modelloTaxi();
 }
 /* la mappa di Porto Torres: casa, basilica, porto e tutti i negozi col nome */
 var NOMI_CORTI=['Punti&Virgole','Granai','Nuova Shopping','Bar Galleria','Mellow','Margó','Frama','Extra','Cristallo'];
@@ -3860,14 +3999,15 @@ function preparaTraffico(){
       traffico.push({s:60+k*(LUNG-140)/18,dir:k%2?1:-1,x:(k%2?1:-1)*3.7,vel:8+(k%4)*1.6,m:maglia(costruisciAuto(car,chi,false))});}
     return;
   }
-  function lontano(car,chi,giallo){if(giallo){AUTO.push(['Taxi','#ffc800',0]);car=AUTO.length-1;}var m=maglia(autoLontana(car,chi));if(giallo)AUTO.pop();return m;}
   var modelli=[];
-  for(var i=0;i<4;i++)modelli.push({m:modelloTaxi((i*5+1)%BASE),l:lontano(0,(i*5+1)%BASE,true)});
-  [12,4,8,15].forEach(function(car,i){modelli.push({m:maglia(costruisciAuto(car,(i*7+2)%BASE,false)),l:lontano(car,(i*7+2)%BASE)});});
+  for(var i=0;i<4;i++)modelli.push({m:modelloTaxi(),lung:4.5});
+  [['berlina','#16181d',4.5],['berlina','#8d939c',4.5],['furgone','#f1f2f4',5],['autobus','#e9ecef',9.4],['berlina','#1d2b4f',4.5]].forEach(function(q){modelli.push({m:maglia(veicoloNY(q[0],rgb(q[1]))),lung:q[2]});});
+  /* metà taxi gialli, un autobus ogni tanto */
+  var turno=[0,4,1,6,2,5,3,7,0,8,1,6];
   var N=105, giro_=LUNG-70;
   [-1,1].forEach(function(d){for(var k=0;k<N;k++){
-    var q=modelli[(k%2?k>>1:4+(k>>1))%4+(k%2?0:4)];
-    traffico.push({s:30+(k+(d>0?.5:0))*giro_/N,dir:d,x:d*3.7,vel:d>0?10:9,m:q.m,l:q.l});
+    var q=modelli[turno[(k+(d>0?5:0))%turno.length]];
+    traffico.push({s:30+(k+(d>0?.5:0))*giro_/N,dir:d,x:d*3.7,vel:d>0?10:9,m:q.m,l:q.l,lung:q.lung});
   }});
 }
 function muoviTraffico(dt){
@@ -3875,23 +4015,23 @@ function muoviTraffico(dt){
   /* ognuno guarda l'auto che ha davanti, così non si accavallano */
   [-1,1].forEach(function(d){
     var fila=traffico.filter(function(t){return t.dir===d;}).sort(function(a,b){return (a.s-b.s)*d;});
-    fila.forEach(function(t,i){var avanti=fila[(i+1)%fila.length];t.spazio=fila.length>1?(((avanti.s-t.s)*d)%giro_+giro_)%giro_:giro_;});
+    fila.forEach(function(t,i){var avanti=fila[(i+1)%fila.length];t.extra=((t.lung||4.5)+(avanti.lung||4.5))/2-4.5;t.spazio=fila.length>1?(((avanti.s-t.s)*d)%giro_+giro_)%giro_:giro_;});
   });
   traffico.forEach(function(t){
     var q=punto(t.s), p=add(q.p,mul(q.r,t.x)), f=mul(q.f,t.dir), libera=1, scansa=false;
     function davanti(X,Z){var dx=X-p[0],dz=Z-p[2];return {av:dx*f[0]+dz*f[2],lat:Math.abs(dx*f[2]-dz*f[0]),dx:dx,dz:dz};}
     camminatori.forEach(function(c){
-      if(!c.guida&&!c.dentro){var w=davanti(c.X,c.Z);if(w.av>0&&w.av<10&&w.lat<2.2)libera=0;}
+      if(!c.guida&&!c.dentro){var w=davanti(c.X,c.Z);if(w.av>0&&w.av<10+((t.lung||4.5)-4.5)/2&&w.lat<2.2)libera=0;}
       /* le auto ferme (parcheggiate o il taxi che aspetta) si superano passando più al centro */
       var ferme=[];
       if(!c.guida&&c.auto)ferme.push(c.auto);
       if(c.taxi&&!c.dentro&&c.taxi.p)ferme.push({X:c.taxi.p[0],Z:c.taxi.p[2]});
       ferme.forEach(function(o){var dx=o.X-q.p[0],dz=o.Z-q.p[2],av=(dx*q.f[0]+dz*q.f[2])*t.dir,lat=dx*q.r[0]+dz*q.r[2];
         if(av>-6&&av<20&&Math.abs(lat-t.dir*3.7)<2.6)scansa=true;});
-      if(c.guida){var w=davanti(c.auto.X,c.auto.Z);if(w.av>0&&w.av<10&&w.lat<2.4)libera=0;}
+      if(c.guida){var w=davanti(c.auto.X,c.auto.Z);if(w.av>0&&w.av<10+((t.lung||4.5)-4.5)/2&&w.lat<2.4)libera=0;}
     });
     var meta=t.dir*(scansa?1.3:3.7); t.x+=Math.max(-2.5*dt,Math.min(2.5*dt,meta-t.x));
-    var voluta=libera?Math.min(t.vel,Math.max(0,(t.spazio-6.5)*1.2)):0, v=t.v===undefined?t.vel:t.v;
+    var voluta=libera?Math.min(t.vel,Math.max(0,(t.spazio-6.5-t.extra)*1.2)):0, v=t.v===undefined?t.vel:t.v;
     t.v=voluta>v?Math.min(voluta,v+6*dt):Math.max(voluta,v-20*dt);
     t.s+=t.dir*t.v*dt; if(t.s>LUNG-40)t.s-=giro_; if(t.s<30)t.s+=giro_;
     t.p=p; t.f=f;
@@ -3978,7 +4118,7 @@ function guidaAuto(c,i,dt){
   var px=A.X,pz=A.Z;
   if(!sposta(A,Math.sin(A.ang)*v*dt,Math.cos(A.ang)*v*dt,1.3))v=-v*.25;
   var sx=Math.sin(A.ang)*(v<0?-1:1), sz=Math.cos(A.ang)*(v<0?-1:1);
-  if(traffico.some(function(t){if(!t.p)return false;var dx=t.p[0]-A.X,dz=t.p[2]-A.Z,av=dx*sx+dz*sz;return av>0&&av<4.3&&Math.abs(dx*sz-dz*sx)<2.1;})){A.X=px;A.Z=pz;v=0;}
+  if(traffico.some(function(t){if(!t.p)return false;var dx=t.p[0]-A.X,dz=t.p[2]-A.Z,av=dx*sx+dz*sz;return av>0&&av<4.3+((t.lung||4.5)-4.5)/2&&Math.abs(dx*sz-dz*sx)<2.1;})){A.X=px;A.Z=pz;v=0;}
   A.v=v; localizza(A);
   if(bagnato(A.X,A.Z)){ripesca(c);return;}
   c.v=v;
@@ -4134,12 +4274,13 @@ function scrivi_(c,testo){
   dici(c,{t:'dialogo',nome:a.nome,frase:c.risposta,scelte:c.domande.map(function(x){return x[0];})});
 }
 /* ---- i taxi gialli di New York ---- */
-function modelloTaxi(chi){
-  AUTO.push(['Taxi','#ffc800',0]); var v=costruisciAuto(AUTO.length-1,chi,false); AUTO.pop();
-  MAT=10;box(v,[0,2.12,-.25],[.85,.3,.42],[1,.95,.55]);MAT=0;box(v,[0,2.13,-.02],[.6,.12,.03],[.08,.08,.08]);
-  [-1,1].forEach(function(k){for(var i=0;i<9;i++)box(v,[k*1.13,.82+(i%2)*.1,-.9+i*.2],[.03,.1,.2],[.08,.08,.08]);});
-  return maglia(v);
+function vettureTaxi(){
+  var v=veicoloNY('berlina',rgb('#ffc400'));
+  MAT=10;box(v,[0,1.84,-.2],[.75,.26,.36],[1,.95,.55]);MAT=0;box(v,[0,1.84,-.005],[.55,.1,.03],[.08,.08,.08]);
+  [-1,1].forEach(function(k){for(var i=0;i<14;i++)box(v,[k*1.01,.72+(i%2)*.09,-1.3+i*.2],[.03,.09,.2],[.08,.08,.08]);});
+  return v;
 }
+function modelloTaxi(){return maglia(vettureTaxi());}
 var modTaxi=null;
 function posaTaxi(t){var q=punto(t.s);t.p=add(q.p,mul(q.r,t.x));t.f=mul(q.f,t.dir);}
 function diciTaxi(c,st,dove){dici(c,{t:'taxi',st:st,dove:dove,luoghi:st==='scegli'?LUOGHI_NY.map(function(l){return l[0];}):undefined});}
@@ -4268,7 +4409,7 @@ function disegnaPiedi(){
     ombreMondo.forEach(function(m){if(siVede(m.c,VV,occhio,scala<.65?110:190))disegnaMaglia(m,UNO);});
     camminatori.filter(function(p){return !p.guida&&!p.dentro&&!p.inTreno;}).concat(abitanti.filter(function(a){return !a.casa;})).forEach(function(p){disegnaMaglia(ombra,[.3,0,0,0,0,1,0,0,0,0,.14,0,p.p[0],p.p[1]+.02,p.p[2],1]);});
     gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(loc.L,1);gl.uniform1f(loc.A,1);
-    disegnaGente(c); disegnaPorto(occhio,T); disegnaGabbiani(occhio,T); disegnaStatua(occhio,T); disegnaAereo(c,c.X,c.Z,c.ang);
+    disegnaGente(c); disegnaPorto(occhio,T); disegnaGabbiani(occhio,T); disegnaStatua(occhio,T); disegnaVapore(occhio,T); disegnaAereo(c,c.X,c.Z,c.ang);
     traffico.forEach(function(t){
       if(vicinoA(t.p[0],t.p[2],occhio,scala<.65?110:170))disegnaMaglia(t.l&&!vicinoA(t.p[0],t.p[2],occhio,scala<.65?22:38)?t.l:t.m,posto(t.p[0],t.p[1],t.p[2],t.f[0],t.f[2]));
     });
